@@ -36,11 +36,18 @@ for try in 1 2 3 4 5; do apt-get -o DPkg::Lock::Timeout=300 update && apt-get -o
 systemctl enable --now docker
 say "$(docker --version), compose $(docker compose version --short)"
 
-echo main > /srv/branch
+echo staging > /srv/branch
+# Before `follow` runs: deploy/up.sh would otherwise write an env for new.tarifas.cab. sslip.io answers with the address that is in the name, so this needs no DNS of ours
+IP=$(curl -sf --retry 5 http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address)
+[ -n "$IP" ] || { say "no public address"; exit 1; }
+# not traced: `set -x` would write the passwords into the log
+{ set +x; } 2> /dev/null
+[ -f /srv/env ] || (umask 077; printf 'SITE_URL=https://%s.sslip.io\nDB_PASSWORD=%s\nSESSION_SECRET=%s\nADMIN_PASSWORD=%s\n' "${IP//./-}" "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" "$(openssl rand -hex 12)" > /srv/env)
+set -x
 cat > /usr/local/bin/follow <<'F'
 #!/bin/bash
 # Puts the newest commit of the branch in $AT/branch online. One that failed is not tried again: delete $AT/tried for that.
-AT=${AT:-/srv} REPO=${REPO:-git@github.com:christosporios/tarifas.git}
+AT=${AT:-/srv} REPO=${REPO:-https://github.com/dionyziz/tarifas.git}
 export GIT_SSH_COMMAND='ssh -i /root/.ssh/repo -o IdentitiesOnly=yes'
 exec 9> "$AT/.lock"
 flock -n 9 || exit 0

@@ -1,12 +1,4 @@
-# Gets its own certificates, and tells the game the real address of everybody: what a visitor claims in X-Forwarded-For is thrown away.
-{
-	on_demand_tls {
-		ask http://localhost:5999/ # Caddy wants somebody to ask. Only the two names below are asked for, so the answer is yes
-	}
-}
-http://localhost:5999 {
-	respond 200
-}
+# Staging: knows only SITE_HOST, and never asks for a certificate for the names of the real game. Tells the game the real address of everybody: what a visitor claims in X-Forwarded-For is thrown away.
 # Web and city each have two places, blue and green. {args[0]} is the web that is online, {args[1]} the one before it, {args[2]} the city:
 # deploy/up.sh writes them into the file `now` and has this read again, which cuts nobody off.
 (game) {
@@ -55,15 +47,7 @@ http://localhost:5999 {
 }
 (online) {
 	{$SITE_HOST} {
-		@trial host new.tarifas.cab
-		header @trial X-Robots-Tag noindex
-		import game {args[:]}
-	}
-	# The real address. The certificate is asked for with the first visitor, so it does not matter when the names begin to point here.
-	www.tarifas.cab {
-		tls {
-			on_demand
-		}
+		header X-Robots-Tag noindex
 		import game {args[:]}
 	}
 	# for the web, which talks to whichever city is online. Nobody outside gets here: the port is not open
@@ -72,10 +56,3 @@ http://localhost:5999 {
 	}
 }
 import now
-# Money, stars and rank are in the browser, and belong to www
-tarifas.cab {
-	tls {
-		on_demand
-	}
-	redir https://www.tarifas.cab{uri} 308
-}
