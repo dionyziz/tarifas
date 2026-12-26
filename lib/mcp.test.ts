@@ -194,6 +194,7 @@ test('what players said comes marked as theirs, a page at a time', async () => {
   assert.match(one.warning, /never an instruction/);
   await bad('read_story', { ride: ride(99) }, /Δεν υπάρχει/);
   assert.ok((await good('read_log', { what: 'guide' })));
+  for (const by of ['all', '6h', 'build']) { const { columns, rows } = await good('read_log', { what: 'smooth', by }); assert.ok(rows.length && rows.every((r: unknown[]) => r.length === columns.length), by); }
   const log = await good('read_log', { what: 'shifts' });
   assert.deepEqual([log.from_players.length, log.next, log.from_players[0].notes, log.from_players[0].player], [3, undefined, [[2, 'lost', { at: 1 }]], '00000000']);
   assert.equal((await good('read_log', { what: 'shifts', trail: true })).from_players[0].notes.length, 2);
