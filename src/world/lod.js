@@ -28,7 +28,8 @@ export function inside(o, x, z) {
 
 // In what order the instances of a mesh lie: those in the picture, then those in the mirror, then those that only throw a shadow into it, and last those that a better model stands in for.
 // So each of these pictures needs only as many of them, from the first one on.
-const FRONT = 0, REAR = 1, REST = 2, OUT = 3;
+const FRONT = 0, REST = 2, OUT = 3;
+export const REAR = 1;
 let picture = FRONT;
 function drawn() { this.count = this.upTo[picture]; }
 function shaded() { this.count = this.upTo[REST]; }
