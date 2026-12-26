@@ -105,7 +105,7 @@ const For = z.enum(['day', 'week', 'ever']).default('day').describe('For how lon
 const ends = (t: number) => (t >= EVER ? 'for good' : when(t));
 /** Who may drive in a city, in the words of the tools. */
 const OPEN_TO = { off: 'nobody', pass: 'pass_holders', all: 'everybody' } as const;
-const Driver = z.string().regex(/^[\da-f]{8}$/), cab = (t: { player: string; licence: number | null }) => ({ driver: t.player.slice(0, 8), taxi: t.licence });
+const Driver = z.string().regex(/^[\da-f]{8}$/), cab = (t: { player: string | null; licence: number | null }) => (t.player ? { driver: t.player.slice(0, 8), taxi: t.licence } : { speaker: 'admin' });
 const CUT = `${CUTS[0].mins} minutes, for the second one in ${SPAN} days ${CUTS[1].mins} minutes, for every later one ${CUTS[2].mins / 60} hours`;
 const wrong = (t: Talk) => (t.strike ? brief({ strike: t.strike, reason: t.why, does_not_count: !t.counts }) : {});
 const line = (t: Talk) => ({ at: when(t.at, 19), ...(t.city !== FIRST && { city: t.city }), ...cab(t), seconds: n1(t.secs), ...brief({ said: t.text, trouble: t.trouble }), ...wrong(t), ...(t.role !== null && brief({ id: t.id.slice(0, 8), in_role: n1(t.role, 2), thanks: t.thanks, marked_wrong: t.amiss })) });
@@ -533,7 +533,7 @@ export const TOOLS: Record<string, Tool> = {
   }),
   read_wireless: tool({
     title: 'What drivers said on the radio', reads: true,
-    about: `What drivers said to each other in the last ${KEEP} hours, word for word as speech recognition wrote it, the latest first and 100 at a time (search_wireless finds something in it); the strikes that AI gave in the last ${SPAN} days, with the reason, also by driver, and how many got another one after their first; who may not speak now; who was thanked for talking like a real cabbie; and how much is said, in each city and by the quarter of an hour. in_role: how much a line sounds like one, from 0 to 1. thanks: what came of it from ${ENOUGH} on: sent, soon (thanked less than ${APART} minutes before) or most (${DAILY} times today already). Something is written down only while change_settings has wireless_moderation on, and after ${KEEP} hours the words are deleted: do not keep them elsewhere.`,
+    about: `What drivers said to each other in the last ${KEEP} hours, and what an admin said to all of them from the panel (speaker: admin), word for word as speech recognition wrote it, the latest first and 100 at a time (search_wireless finds something in it); the strikes that AI gave in the last ${SPAN} days, with the reason, also by driver, and how many got another one after their first; who may not speak now; who was thanked for talking like a real cabbie; and how much is said, in each city and by the quarter of an hour. in_role: how much a line sounds like one, from 0 to 1. thanks: what came of it from ${ENOUGH} on: sent, soon (thanked less than ${APART} minutes before) or most (${DAILY} times today already). Something is written down only while change_settings has wireless_moderation on, and after ${KEEP} hours the words are deleted: do not keep them elsewhere.`,
     takes: z.strictObject({ driver: Driver.optional().describe('Only this one, by the short name'), city: In, page: Page }),
     async run({ driver: name, city, page }) {
       const player = name && (await speaker(name)), [w, t, days, lines, by, run] = await Promise.all([wireless(), transcript({ page, player, city }), thanked(), quarters({ player, city }), chatter(), everywhere()]);
@@ -554,7 +554,7 @@ export const TOOLS: Record<string, Tool> = {
   }),
   search_wireless: tool({
     title: 'Search what drivers said on the radio', reads: true,
-    about: `Looks for something in what drivers said to each other in the last ${KEEP} hours: by words, driver or time, or all that was said around a strike. With around or at the lines come in the order in which they were said, 40 before that moment and 40 after it. Otherwise the latest first, 100 at a time. After ${KEEP} hours the words are deleted: do not keep them elsewhere.`,
+    about: `Looks for something in what drivers said to each other in the last ${KEEP} hours, and an admin to them (speaker: admin): by words, driver or time, or all that was said around a strike. With around or at the lines come in the order in which they were said, 40 before that moment and 40 after it. Otherwise the latest first, 100 at a time. After ${KEEP} hours the words are deleted: do not keep them elsewhere.`,
     takes: z.strictObject({
       text: z.string().max(80).optional().describe('Every one of these words, whatever their accents and capitals'), driver: Driver.optional().describe('Only this one, by the short name'), city: In,
       only: z.enum(ONLY).optional().describe('unchecked: what could not be written down or checked. in_role: talk of a real cabbie, thanked or not'),

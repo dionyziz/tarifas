@@ -3,6 +3,7 @@ import { Coder } from './adpcm.js';
 import { Mic } from './talk.js';
 import { Listener } from './wireless.js';
 
+const SLOW = 12_000; // bytes that wait to go out, as for the drivers (wireless.js): from here on the line is kept for what the others hear
 const KEPT = 30; // pieces of a tenth of a second that wait until the city lets them through
 const STORE = 'tarifas-desk', AWHILE = 60_000; // when the page went away with the wireless on, and for how many milliseconds the next one takes it from there
 const PATIENCE = 4000; // milliseconds for the city to answer. Without this a word that is lost would leave the button dead
@@ -40,7 +41,7 @@ export class Desk extends Listener {
   }
   hear(m) {
     if (m.t === 'busy') return this.mine || this.drop('Μιλάει ήδη άλλος από το κέντρο');
-    if (m.t === 'mine') return this.go(m.ears);
+    if (m.t === 'mine') return this.go(m.ears, m.fine);
     if (m.t === 'down' && (this.mine || this.asking)) this.drop('Η γραμμή κόπηκε. Πατήστε ξανά');
     if (m.t === 'air' && m.licence === null && this.mine) this.drop(performance.now() - this.mine > LONGEST ? 'Ως ένα λεπτό τη φορά. Πατήστε ξανά' : 'Η γραμμή κόπηκε. Πατήστε ξανά'); // the city has ended it
     super.hear(m);
@@ -72,14 +73,14 @@ export class Desk extends Listener {
       if (!this.held) return this.say('Έτοιμο. Κρατήστε το κουμπί και μιλήστε'); // the browser has asked them, and that took the finger away
       if (this.mine || this.asking) return;
     }
-    const coder = new Coder();
+    const coder = new Coder(), finer = new Coder(true);
     this.asking = true;
     this.kept = [];
     this.mic.air = ({ pcm }) => {
       if (!pcm.length) return;
-      const piece = coder.code(pcm);
-      if (this.mine) this.line.send(piece);
-      else this.kept = [...this.kept, piece].slice(-KEPT);
+      const pieces = [coder.code(pcm), finer.code(pcm)];
+      if (this.mine) this.send(pieces);
+      else this.kept = [...this.kept, pieces].slice(-KEPT);
     };
     this.mic.open(true);
     this.show(); // they can speak: what they say now is kept
@@ -94,14 +95,19 @@ export class Desk extends Listener {
     this.line.say({ t: 'talk', voice });
   }
   /** Everybody hears us from here on, and what was said while we asked. */
-  go(ears) {
+  go(ears, fine) {
     if (!this.asking) return this.line.say({ t: 'over' });
     clearTimeout(this.late);
-    Object.assign(this, { asking: false, mine: performance.now(), ears, theirs: null });
+    Object.assign(this, { asking: false, mine: performance.now(), ears, fine: !!fine, theirs: null });
     this.speaker.cut(); // not into this microphone
-    for (const piece of this.kept.splice(0)) this.line.send(piece);
+    for (const pieces of this.kept.splice(0)) this.send(pieces);
     this.show();
     if (!this.held) void this.release(); // they had let go already
+  }
+  /** What they hear, and the same once more in better sound for whoever writes it down, if the city asks for that and the line can take it. */
+  send([piece, finer]) {
+    this.line.send(piece);
+    if ((this.fine &&= this.line.waiting < SLOW)) this.line.send(finer);
   }
   async release() {
     this.held = false;

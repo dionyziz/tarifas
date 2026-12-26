@@ -312,11 +312,11 @@ export const openings = pgTable('openings', {
   times: integer().notNull().default(1),
 }, (t) => [primaryKey({ columns: [t.at, t.playerId] }), index('openings_player').on(t.playerId)]);
 
-/** What drivers said to each other on the wireless, while it is being checked: see lib/moderate.ts. After 48 hours nothing is left of it but the strikes, without a word of what was said, and those go when they no longer count. */
+/** What drivers said to each other on the wireless, and an admin to all of them, while it is being checked: see lib/moderate.ts. After 48 hours nothing is left of it but the strikes, without a word of what was said, and those go when they no longer count. */
 export const talks = pgTable('talks', {
   id: uuid().primaryKey().defaultRandom(),
-  playerId: uuid('player_id').notNull().references(() => players.id, { onDelete: 'cascade' }),
-  licence: integer().notNull(), // the number that the others saw
+  playerId: uuid('player_id').references(() => players.id, { onDelete: 'cascade' }), // null: an admin, from the base
+  licence: integer(), // the number that the others saw, and null with an admin
   city: city(), // and where: every city has a channel of its own
   at: timestamp({ withTimezone: true }).notNull(),
   secs: real().notNull(),

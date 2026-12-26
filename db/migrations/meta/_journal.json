@@ -267,6 +267,13 @@
       "when": 1798275315784,
       "tag": "0037_updates_city",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798295662774,
+      "tag": "0038_talks_base",
+      "breakpoints": true
     }
   ]
 }

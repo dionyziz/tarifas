@@ -3,15 +3,15 @@ import { test } from 'node:test';
 
 Object.assign(globalThis, { location: new URL('http://localhost/'), localStorage: { getItem: () => null, setItem() {} } });
 Object.defineProperty(globalThis, 'navigator', { value: { userAgent: '', vendor: '' } });
-const { Desk } = await import('./desk.js');
+const { Desk } = await import('./desk.js'), { isFine } = await import('./adpcm.js');
 
 const soon = () => new Promise((ok) => setImmediate(ok)), PCM = new Int16Array(1600);
-/** An admin who listens, with a microphone. said: what goes to the city, a piece of sound as «~». */
+/** An admin who listens, with a microphone. said: what goes to the city, a piece of sound as «~», and of the finer copy as «≈». */
 function desk({ voice = async () => 'signed', up = true, node = {} } = {}) {
   const said = [], d = Object.create(Desk.prototype);
   Object.assign(d, { on: true, up, theirs: null, voice, held: false, asking: false, mine: false, ears: 0, note: '', A: { state: 'running' }, kept: [], show() {}, speaker: { cut: () => said.push('cut'), fresh() {}, hiss() {} } });
   d.mic = { node, air: null, open() {}, drop() {}, flush: async () => {}, allow: async () => void (d.mic.node = {}) };
-  d.line = { say: (m) => said.push(m.t), send: () => said.push('~'), stop() {} };
+  d.line = { waiting: 0, say: (m) => said.push(m.t), send: (p) => said.push(isFine(p) ? '≈' : '~'), stop() {} };
   return { d, said, speak: (n = 1) => { for (let i = 0; i < n; i++) d.mic.air?.({ pcm: PCM }); } };
 }
 
@@ -25,6 +25,14 @@ test('what is said while the city is asked goes out first, and nothing after the
   await d.release(), speak(2);
   d.hear({ t: 'air', licence: null });
   assert.deepEqual([said, d.mine, d.note], [['over'], false, '']);
+});
+test('where it is written down a finer copy goes along, for as long as the line can take both', async () => {
+  const { d, said, speak } = desk();
+  void d.press(), speak(2), await soon();
+  d.hear({ t: 'mine', ears: 1, fine: true }), speak();
+  assert.deepEqual(said.splice(0), ['talk', 'cut', '~', '≈', '~', '≈', '~', '≈']);
+  d.line.waiting = 20_000, speak(), (d.line.waiting = 0), speak();
+  assert.deepEqual(said, ['~', '~']); // half of it is of no use to anybody
 });
 test('pressed before the line is there it waits for it, and let go before that it says nothing', async () => {
   const { d, said, speak } = desk({ up: false });
