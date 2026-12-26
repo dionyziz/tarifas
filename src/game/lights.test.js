@@ -100,7 +100,7 @@ test('nobody in the centre waits for a light that is not there', { skip: !nav.no
   assert.deepEqual(without(nav, nav.stops, shown(pieces('map'))), []);
 });
 test('where a light has its green with others now, its posts say so', () => {
-  const { graph, places } = whole(), city = new Nav().read(graph, places), moved = city.stops.filter((s) => s.swapped);
+  const { graph, places } = whole(), city = new Nav().read(graph, places), where = new Set(city.stops.filter((s) => s.swapped).map((s) => s.cl)), moved = city.stops.filter((s) => where.has(s.cl)); // and those of the others there still say what they did
   assert.ok(moved.length, 'see untangle in nav.js');
   assert.deepEqual(without(city, moved, shown(new Map(FOLDERS.toReversed().flatMap(pieces)))), [], 'node tools/relight.mjs, for each city'); // of two pieces for the same place the one that people see
 });

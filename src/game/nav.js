@@ -253,8 +253,10 @@ export class Nav {
       // nobody on foot goes over a street while cars come straight across into it, so it has to be red for whoever else does
       const safe = (s) => ways.get(s).every((w) => w.on.every(([e, dir]) => (e.stop?.[-dir] ? e.stop[-dir] !== s && e.stop[-dir].ph !== s.ph : !L.some((o) => along(s, o) && ways.get(o).some((v) => v.on.some(([f]) => f === e))))));
       const own = (s) => s.e.one || !L.some((o) => along(s, o) && ways.get(o).some((w) => w.on.some(([e]) => e === s.e)));
+      // where two of them wait side by side, nobody would know whose light is whose
+      const alone = (s) => { const [x, z] = this.at(s.e, s.s, s.dir); return !L.some((o) => { const [u, w] = this.at(o.e, o.s, o.dir); return along(s, o) && o.from[0] * s.from[0] + o.from[1] * s.from[1] > 0.8 && Math.hypot(u - x, w - z) < 30; }); };
       for (let k = 0; k < L.length; k++) {
-        const tangled = L.map((s) => [s, L.reduce((n, o) => n + (along(s, o) ? meet(s, o) : 0), 0)]).filter(([s, n]) => n && free(s) && safe(s) && own(s)).sort((a, b) => b[1] - a[1] || a[0].e.i - b[0].e.i);
+        const tangled = L.map((s) => [s, L.reduce((n, o) => n + (along(s, o) ? meet(s, o) : 0), 0)]).filter(([s, n]) => n && alone(s) && free(s) && safe(s) && own(s)).sort((a, b) => b[1] - a[1] || a[0].e.i - b[0].e.i);
         if (!tangled.length) break;
         const [s] = tangled[0];
         (s.ph = 1 - s.ph), (s.swapped = true); // tools/relight.mjs tells the posts
