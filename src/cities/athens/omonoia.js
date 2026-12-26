@@ -1,7 +1,7 @@
 // The fountain of Omonoia as it is since 2020: a plume in the middle, clusters of jets round it, arcs from the rim, and coloured light at night.
 import * as THREE from 'three';
 import { STONE } from '../../world/grain.js';
-import { U } from '../../world/materials.js';
+import { U, white } from '../../world/materials.js';
 
 const X = -590.2, Z = -951.7, R = 20.6;
 const LIGHT = /* glsl */ `uniform float uTime, uDay, uNight;
@@ -10,14 +10,8 @@ const LIGHT = /* glsl */ `uniform float uTime, uDay, uNight;
 export function dressOmonoia(scene, city, mats) {
   const at = new THREE.Group(), uniforms = { uTime: U.time, uDay: U.day, uNight: U.night };
   at.position.set(X, Math.max(city.H(X, Z), ...[0, 1.57, 3.14, 4.71].map((a) => city.H(X + Math.cos(a) * R, Z + Math.sin(a) * R))) + 0.14, Z);
-  const rim = new THREE.Mesh(new THREE.LatheGeometry([[R - 0.5, -0.6], [R - 0.5, 0.22], [R + 0.1, 0.22], [R + 0.1, -0.6]].map((p) => new THREE.Vector2(...p)), 96), mats.lit('rim', new THREE.MeshStandardMaterial({ color: 0xd9d4c8, roughness: 0.7, side: THREE.DoubleSide }), null, { relief: [STONE, 0.7, 0.2, 0.35] }));
-  const water = new THREE.Mesh(new THREE.CircleGeometry(R - 0.45, 64).rotateX(-Math.PI / 2).translate(0, 0.1, 0), mats.lit('basin', new THREE.MeshStandardMaterial({ color: 0x3b6468, roughness: 0.16, metalness: 0.05 }), (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
-    // choppy where the jets come down, and calmer the further away it is looked at
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying vec3 vP;').replace('#include <normal_fragment_maps>', `
-      vec2 q = vP.xz, o = vec2(sin(q.x * 3.1 + q.y * 1.7 + uTime * 2.3) + sin(q.y * 5.3 - q.x * 2.1 - uTime * 3.1), cos(q.y * 2.7 - q.x * 1.3 - uTime * 2.) + cos(q.x * 4.9 + q.y * 2.3 + uTime * 2.7)) * .05 / (1. + 9. * length(fwidth(q)));
-      normal = normalize((viewMatrix * vec4(o.x, 1., o.y, 0.)).xyz);`);
-  }));
+  const rim = new THREE.Mesh(white(new THREE.LatheGeometry([[R - 0.5, -0.6], [R - 0.5, 0.22], [R + 0.1, 0.22], [R + 0.1, -0.6]].map((p) => new THREE.Vector2(...p)), 96)), mats.solid('smooth', { color: 0xd9d4c8, roughness: 0.7 }, [STONE, 0.7, 0.2, 0.35]));
+  const water = new THREE.Mesh(white(new THREE.CircleGeometry(R - 0.45, 64).rotateX(-Math.PI / 2).translate(0, 0.1, 0)), mats.solid('basin', { color: 0x3b6468, roughness: 0.16, metalness: 0.05 }));
   rim.receiveShadow = water.receiveShadow = true;
 
   // plume and clusters: puffs of spray

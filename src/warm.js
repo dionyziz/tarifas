@@ -75,9 +75,9 @@ function within(sight, o) {
 /** By name, what the first picture hardly shows, first of all what one would miss first. Paint on the road, what lies about there, shop signs and the walls of the metro are one or two dots in a thousand of it on a
     phone, and took a fifth of the time for all the shaders. The rest stands behind the houses of Syntagma, where everybody starts, except for the panes in the cab, over the dials and on the cup of coffee.
     To see what belongs here, leave one after the other out of the first picture: none of the others changes a thousandth of it. */
-export const BEHIND = ['paint', 'litter', 'sign', 'built', 'terrain-near', 'terrain', 'rock', 'skyline', 'lettering', 'basin', 'rim', 'cab-pane', ...(globalThis.innerHeight > globalThis.innerWidth ? ['dressing'] : [])]; // the fountain is to the right of what an upright phone shows
+export const BEHIND = ['paint', 'thin', 'sign', 'built', 'terrain-near', 'terrain', 'skyline', 'cab-pane', ...(globalThis.innerHeight > globalThis.innerWidth ? ['solid'] : [])]; // the fountain is to the right of what an upright phone shows
 /** And what is out of sight there, for ahead(): nobody stands in the camera's place yet to look. One of them that is in sight after all is asked for when the wait begins. */
-export const AWAY = ['people', 'evzone', 'pigeon', 'stone', 'marble', 'pond', 'flag', 'pane'];
+export const AWAY = ['people', 'evzone', 'pigeon'];
 /** The materials that the first picture can do without: they stand behind something, move about or are not in sight. In that order, because the first are missed most once the cab drives off. */
 export function spare(worlds, behind = []) {
   const must = new Set(), others = new Set(), sight = new THREE.Frustum(), to = new THREE.Matrix4();

@@ -22,7 +22,8 @@ export class Signals {
     this.post = mesh(g.post, mats.metal);
     this.mast = mesh(g.mast, mats.metal);
     this.arm = mesh(g.arm, mats.metal);
-    this.head = mesh(g.head, mats.gloss, MOST * 2);
+    this.head = mesh(g.head, mats.lamps, MOST * 2);
+    this.head.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 6).fill(1), 3);
     // lens order in the geometry: red, amber, green
     this.lens = g.lens.map((geo) => {
       const m = mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff }), MOST * 2);
