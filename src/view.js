@@ -13,6 +13,7 @@ import { EYES, FS, LIN, pass, Quad, SANE } from './picture/quad.js';
 import { Motion } from './picture/motion.js';
 import { Rebuild } from './picture/rebuild.js';
 import { Blur } from './picture/blur.js';
+import { cover } from './picture/cover.js';
 import { Glow } from './picture/glow.js';
 import { Beams } from './picture/beams.js';
 import { Round } from './world/round.js';
@@ -41,7 +42,7 @@ class Hole {
       for (const k of i) index[e++] = k + n / 3;
       n += p.length;
     }
-    this.mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(all, 3)).setIndex(new THREE.BufferAttribute(index, 1)), new THREE.ShaderMaterial({
+    this.mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(all, 3)).setIndex(new THREE.BufferAttribute(cover(all, index, view.cabinCamera.getWorldPosition(box).toArray(), 0.995), 1)), new THREE.ShaderMaterial({
       uniforms: { P: { value: view.cabinCamera.projectionMatrix }, V: { value: view.cabinCamera.matrixWorldInverse }, t: U.prevColor }, side: THREE.DoubleSide, fog: false,
       vertexShader: 'uniform mat4 P, V; varying vec4 c; void main(){ c = P * V * vec4(position, 1.); gl_Position = vec4(c.xy, -c.w * .99999, c.w); }',
       fragmentShader: `uniform sampler2D t; varying vec4 c; ${SANE} void main(){ gl_FragColor = vec4(min(sane(textureLod(t, c.xy / c.w * .5 + .5, 6.).rgb), vec3(6.)), 1.); }`,

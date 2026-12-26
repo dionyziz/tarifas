@@ -8,6 +8,7 @@ import { scooterGeometry } from './scooters.js';
 import { FRESH, U, lamplight } from './materials.js';
 import { LampLight } from './lamplight.js';
 import { Lod, Sight, STRIDE } from './lod.js';
+import { Runs } from './runs.js';
 import { NEW } from '../look.js';
 import { KEEN, LEAN, LIGHT, SMALL } from '../level.js';
 import { parkedPaint } from '../actors/vehicles.js';
@@ -15,11 +16,11 @@ import { COP } from './grounds.js';
 import { ambient } from './ambient.js';
 import { arriving, load, whole } from '../files.js';
 import { breathe, inSteps } from '../breathe.js';
-import { metres, normals } from './heights.js';
+import { coarser, metres, normals } from './heights.js';
 import { empty, fit, spent } from './photo.js';
 import { Boats } from './boats.js';
 import { bare, hot } from '../game/season.js';
-import { Far, quarters } from './far.js';
+import { Afar, Far, quarters } from './far.js';
 import { Hills, thinner } from './hills.js';
 import { Sea } from './sea.js';
 import { shelter, waves } from './waves.js';
@@ -280,27 +281,30 @@ export class City {
         c.set((!cover[k] && yard(x0 + i * CELL, z0 + j * CELL) ? 0x6c665b : pal[cover[k]]) ?? pal[0]).toArray(col, k * 3);
       }
     // in blocks, so that only what lies ahead is drawn
-    const B = 50, blocks = [];
+    const B = 50, blocks = [], rough = new Map();
     for (let v = 0; v < nz - 1; v += B, await breathe())
       for (let u = 0; u < nx - 1; u += B) {
         const nu = Math.min(B, nx - 1 - u), nv = Math.min(B, nz - 1 - v);
-        let q = 0, lo = 1e9, hi = -1e9, sea = 0;
+        let q = 0, lo = 1e9, hi = -1e9, sea = 0, cut = false;
         for (let j = v; j <= v + nv; j++) for (let i = u; i <= u + nu; i++) (lo = Math.min(lo, grid[j * nx + i])), (hi = Math.max(hi, grid[j * nx + i])), (sea += cover[j * nx + i] === OPEN_SEA);
         const s = LEAN && hi - lo < 60 && !sea && !(nu % 2 || nv % 2) ? 2 : 1, idx = new Uint32Array((nu * nv * 6) / s ** 2); // every second point will do where there is no hill
         for (let j = v; j < v + nv; j += s)
           for (let i = u; i < u + nu; i += s) {
             const a = j * nx + i, b = a + s, d = a + s * nx;
             // nobody sees the bottom of the sea, nor the south under the centre
-            if ((wet && sea && [a, b, d, d + s].every((k) => cover[k] === OPEN_SEA)) || (south && (central(x0 + i * CELL, z0 + j * CELL) && central(x0 + (i + s) * CELL, z0 + (j + s) * CELL)))) continue;
+            if (wet && sea && [a, b, d, d + s].every((k) => cover[k] === OPEN_SEA)) continue;
+            if (south && central(x0 + i * CELL, z0 + j * CELL) && central(x0 + (i + s) * CELL, z0 + (j + s) * CELL)) { cut = true; continue; }
             idx.set([a, d, b, b, d, d + s], q), (q += 6);
           }
-        if (q) blocks.push(q < idx.length ? idx.slice(0, q) : idx);
+        if (!q) continue;
+        blocks.push(q < idx.length ? idx.slice(0, q) : idx);
+        if (LEAN && !cut) rough.set(blocks.at(-1), [2, 5, 10].filter((t) => t > s && t % s === 0).map((t) => coarser(pos, v * nx + u, nx, nu, nv, t, wet && sea ? (k) => cover[k] === OPEN_SEA : undefined))); // and from far away far fewer
       }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', attr(pos, 3));
     g.setAttribute('color', attr(col, 3));
     await breathe();
-    if (wet) await this.trim(g, blocks); // half of its points are in the sea
+    if (wet) await this.trim(g, blocks, [...rough.values()].flat()); // half of its points are in the sea
     g.setAttribute('normal', attr(await inSteps(normals(g.attributes.position.array, blocks)), 3));
     // under the chunks that are there it sinks, or one would see it in the stairs of the metro
     const mat = (this.near ??= this.m.lit('terrain-near', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, color: new THREE.Color(0.5, 0.52, 0.5) }), (s) => { // one sees it between houses far away, where little light gets to it
@@ -310,25 +314,28 @@ export class City {
         vec2 at = position.xz;
         transformed.y -= 8. * min(min(texture2D(tMask, (at + 1. ${IN}).r, texture2D(tMask, (at - 1. ${IN}).r), min(texture2D(tMask, (at + vec2(1., -1.) ${IN}).r, texture2D(tMask, (at + vec2(-1., 1.) ${IN}).r));`);
     })), v = new THREE.Vector3(), span = new THREE.Box3();
+    const index = new Uint32Array([...blocks, ...[...rough.values()].flat().map((l) => l.idx)].reduce((n, b) => n + b.length, 0)), parts = [], ball = new THREE.Sphere();
+    let from = 0;
     for (const idx of blocks) {
-      const part = new THREE.BufferGeometry();
-      for (const n of ['position', 'color', 'normal']) part.setAttribute(n, g.attributes[n]);
-      part.setIndex(attr(idx, 1));
+      index.set(idx, from);
       span.makeEmpty();
       for (const i of idx) span.expandByPoint(v.fromBufferAttribute(g.attributes.position, i));
-      part.boundingSphere = span.getBoundingSphere(new THREE.Sphere());
-      const m = new THREE.Mesh(part, mat);
-      m.receiveShadow = true;
-      m.userData.south = south;
-      this.scene.add(m);
+      span.getBoundingSphere(ball);
+      parts.push([from, idx.length, ...ball.center, ball.radius]);
+      from += idx.length;
+      for (const l of rough.get(idx) ?? []) index.set(l.idx, from), (parts.at(-1)[6] ??= []).push([from, l.idx.length, Math.max(this.q.radius + 100, l.off * 800)]), (from += l.idx.length);
       await breathe();
     }
+    const m = new Runs(g.setIndex(attr(index, 1)), mat, parts);
+    m.receiveShadow = true;
+    m.userData.south = south;
+    this.scene.add(m);
   }
 
   /** Leaves only the points that somebody uses. */
-  async trim(g, blocks) {
+  async trim(g, blocks, rough) {
     const to = new Int32Array(g.attributes.position.count).fill(-1), used = [];
-    for (const idx of blocks) for (let k = 0; k < idx.length; k++) idx[k] = to[idx[k]] < 0 ? (to[idx[k]] = used.push(idx[k]) - 1) : to[idx[k]];
+    for (const idx of [...blocks, ...rough.map((l) => l.idx)]) for (let k = 0; k < idx.length; k++) idx[k] = to[idx[k]] < 0 ? (to[idx[k]] = used.push(idx[k]) - 1) : to[idx[k]];
     await breathe();
     for (const n of ['position', 'color']) {
       const was = g.attributes[n].array, now = new Float32Array(used.length * 3);
@@ -373,12 +380,12 @@ export class City {
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .25, side * win * fade);');
     });
     const sides = new THREE.BufferAttribute(box.index.array.filter((_, i) => i < 18 || i > 23), 1); // nobody sees the bottoms
-    const shape = (A, B) => {
+    const shape = (A, B, stays) => {
       const g = new THREE.InstancedBufferGeometry();
       g.setIndex(sides);
       g.setAttribute('position', box.attributes.position);
       g.setAttribute('normal', box.attributes.normal);
-      for (const [k, a] of [['iA', A], ['iB', B]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(a, 4).onUpload(function () { this.array = null; }));
+      for (const [k, a] of [['iA', A], ['iB', B]]) g.setAttribute(k, stays ? new THREE.InstancedBufferAttribute(a, 4).setUsage(THREE.DynamicDrawUsage) : new THREE.InstancedBufferAttribute(a, 4).onUpload(function () { this.array = null; }));
       return g;
     };
     const one = new THREE.Mesh(shape(new Float32Array(4), new Float32Array([0, 1, -9000, 0])), mat);
@@ -398,11 +405,12 @@ export class City {
       s.g = {
         all,
         /** So many of the largest. */
-        set instanceCount(n) { all.forEach((m, k) => (m.geometry.instanceCount = parts[k].upTo?.(n) ?? n)); },
+        set instanceCount(n) { all.forEach((m, k) => (m.visible = (m.geometry.instanceCount = parts[k].upTo?.(n) ?? n) > 0)); },
       };
     });
     far.onGone = (s) => s.g && drop(s.g);
     far.onMissed = (e) => this.onMissed?.(e);
+    if (LEAN) this.lods.push(new Afar(far, (A, B) => { const m = new THREE.Mesh(shape(A, B, true), mat); m.frustumCulled = false; this.scene.add(m); return m; }, (m) => drop({ all: [m] })));
     far.onMore = () => (this.sx = undefined); // how much of it is seen from here
     return far;
   }
@@ -471,6 +479,7 @@ export class City {
     this.dressing.bulbs?.color.setRGB(0.8, 0.79, 0.74).lerp(this.warm ??= new THREE.Color().setRGB(4.6, 3.5, 2.2), U.night.value);
     (U.crown.value.x = x), (U.crown.value.y = z);
     for (const l of this.lods) l.update(x, z);
+    Object.assign(Runs.from, { x, z });
     this.coast?.sea.update(x, z);
     this.sight += Math.max(-80 * dt, Math.min(80 * dt, R - this.sight)); // whoever sees further or less far from now on does not see all of it come or go at once
     U.edge.value.set(x, z, (this.sight - LATE) * 0.7, this.sight - LATE);
@@ -605,18 +614,13 @@ export class City {
     c.group.add(d.group);
     const P = r.props;
     if (P.idx.length) {
-      const all = { position: gone(P.pos, 3), normal: gone(P.nrm, 4, true), uv: gone(P.uv, 2), layer: gone(P.lay, 1), tint: gone(P.col, 4, true) }, idx = gone(P.idx, 1);
+      const g = new THREE.BufferGeometry().setIndex(gone(P.idx, 1)), all = { position: gone(P.pos, 3), normal: gone(P.nrm, 4, true), uv: gone(P.uv, 2), layer: gone(P.lay, 1), tint: gone(P.col, 4, true) };
+      for (const k in all) g.setAttribute(k, all[k]);
       d.built = { pos: P.pos, nrm: P.nrm, lay: P.lay }; // until places.js has read the balconies. All of P is the largest thing a phone keeps
-      for (const [from, n, x, y, z, R] of P.cells) {
-        const g = new THREE.BufferGeometry().setIndex(idx);
-        for (const k in all) g.setAttribute(k, all[k]);
-        g.setDrawRange(from, n);
-        g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), R);
-        const m = casts(new THREE.Mesh(g, this.m.prop), CLOSE | MIDDLE);
-        m.receiveShadow = true;
-        d.group.add(m);
-        d.own.push(g);
-      }
+      const m = casts(new Runs(g, this.m.prop, P.cells), CLOSE | MIDDLE);
+      m.receiveShadow = true;
+      d.group.add(m);
+      d.own.push(g);
     }
     if (r.litter?.idx.length) {
       const g = new THREE.BufferGeometry();
