@@ -19,7 +19,7 @@ import { came, cohorts, reach, week, type Crowd } from './back';
 import { ails, copied, elsewhere, full, lately, lent, look, mark, meter, past, stood, ticks, used, weight, worries, type Lately } from './box';
 import { FIRST } from '../src/cities/signs.js';
 import { IDS, type Id, built, count as heads, everywhere, onAir, putOut, streets } from './city';
-import { SPANS, allow as allowPass, drop as dropPass, everyCode, holders, link, shown } from './codes';
+import { type Code, SPANS, allow as allowPass, drop as dropPass, everyCode, holders, link, shown } from './codes';
 import { CLAUDE, HOME, connected, disconnect, holder, stranger, type Who } from './connect';
 import { counted, left, short } from './credits';
 import { RANGES, history, moment, type Range } from './crowd';
@@ -37,10 +37,11 @@ import { live } from './live';
 import { GUIDE, counts, shifts, visits } from './log';
 import { CUTS, DOUBT, KEEP, ONLY, SPAN, SURE, type Talk, forgive as takeBack, grave, quarrel, transcript, wireless } from './moderate';
 import { COPIES, type Day, FEE, PLAN, RATE, SERVER, money, spent, total } from './money';
+import { LATELY, VAT, answer } from './money'; // a line of its own for now: the one above stands beside a line that another change touches
 import { GONE, ban, breaks, change, dropQuestion, eraseRide, everyQuestion, giveCodes, headlines, invent, license, newsroom, openCity, playNow, poster, radioAd, saveQuestion, shares, silence, stories, turnQuestion, type Told } from './panel';
 import { DEAL, DEAR, DRIVEN, PLAIN } from './passes';
 import { sales, sells, testing } from './pay';
-import { ORDERS, barred, named, player, top as ranked } from './player';
+import { DAYS, ORDERS, barred, named, player, top as ranked } from './player';
 import { voiced } from './prompts';
 import { aired, daily, drop as dropAd, radioAdverts, turnOn } from './radio';
 import { MOST, settled } from './settings';
@@ -246,7 +247,7 @@ export const TOOLS: Record<string, Tool> = {
   }),
   get_player: tool({
     title: 'One player', reads: true,
-    about: 'All there is to know about one player, whether they are driving now or not: since when they play, shifts, hours and rides, what they have paid, whether they may speak on the radio between drivers and come into the city, their strikes, and the last things they said there. same_address: who else came to the city from an address of theirs in the last 30 days, which may be the same person in another browser, but also a family, a café or strangers on one mobile network. Name one of the two.',
+    about: `All there is to know about one player, whether they are driving now or not: since when they play and on how many different days, shifts, hours and rides, their last ${DAYS} days one by one, what they have paid, every pass and code they have or had with about what its answers cost and what is left of its price (as in list_codes, estimates), whether they may speak on the radio between drivers and come into the city, their strikes, and the last things they said there. same_address: who else came to the city from an address of theirs in the last 30 days, which may be the same person in another browser, but also a family, a café or strangers on one mobile network. Name one of the two.`,
     takes: z.strictObject({ driver: Driver.optional().describe('The short name from get_city, list_codes or read_wireless'), taxi: z.number().int().min(1).optional().describe('Or the number of the taxi that they drive now'), city: Where.describe('With taxi: in which city. Each has a taxi 7') }),
     async run({ driver: name, taxi, city }) {
       const p = name || taxi ? await player(name || taxi!, city) : null;
@@ -254,8 +255,14 @@ export const TOOLS: Record<string, Tool> = {
       return {
         warning: PLAYERS, ...cab({ player: p.id, licence: p.taxi }), driving_now: p.here ? { since: when(p.here.since), ...brief({ city: p.here.city !== FIRST && p.here.city, street: p.here.street, with_a_passenger: p.here.ride, lost_connection: p.here.away }) } : false,
         ...brief({ may_not_speak_until: p.quiet && ends(p.quiet), kept_out_until: p.banned && ends(p.banned) }),
-        first_seen: when(p.first), last_seen: when(p.last), shifts: p.shifts, ...(p.cities.some((c) => c.city !== FIRST) && { shifts_by_city: Object.fromEntries(p.cities.map((c) => [c.city, c.shifts])) }), hours: n1(p.seconds / 3600), km: n1(p.km), rides_completed: p.rides, rides_completed_today: p.today, paid_euros: euro(p.bought),
+        first_seen: when(p.first), last_seen: when(p.last), ...brief({ last_shift_on: p.touch === null ? null : p.touch ? 'a phone or tablet' : 'a computer' }), shifts: p.shifts, ...(p.cities.some((c) => c.city !== FIRST) && { shifts_by_city: Object.fromEntries(p.cities.map((c) => [c.city, c.shifts])) }), days_played: p.days, hours: n1(p.seconds / 3600), km: n1(p.km), rides_completed: p.rides, rides_completed_today: p.today, ...brief({ stars_on_average: n1(p.stars) }), answers_to_passengers: p.answers,
+        last_days: { means: `The days of the last ${DAYS} on which they began a shift, by the calendar of Athens`, days: p.byDay.filter((d) => d.shifts).map((d) => ({ day: d.day, minutes: Math.round(d.seconds / 60), shifts: d.shifts, rides_completed: d.rides })) },
+        paid_euros: euro(p.bought), ...(p.free.length && { free_codes: p.free }),
         ...(p.pass && { pass: brief({ kind: p.pass.kind === 'paid' ? 'bought' : p.pass.kind, name: p.pass.name, finer: p.pass.fine, until: when(p.pass.until) }) }),
+        ...(p.passes.length && {
+          cost_euros: n1(p.cost, 2), profit_euros: n1(p.profit, 2),
+          passes: p.passes.map((c) => ({ kind: c.kind === 'paid' ? 'bought' : c.kind, ...brief({ finer: c.fine, for: c.name }), ...(c.kind === 'paid' && { euros: euro(c.cents) }), hours: c.hours, since: when(c.at), state: { new: 'not used yet', good: `good until ${when(c.until)}`, over: `over since ${when(c.until)}`, gone: c.kind === 'paid' ? 'the money went back' : 'taken back' }[c.is], answers: c.said, cost_euros: n1(c.cost, 2), profit_euros: n1(c.profit, 2) })),
+        }),
         ...(p.known.of && { same_address: { players: p.known.of, last: p.known.near.map((o) => ({ driver: o.id.slice(0, 8), last_seen: when(o.last), ...brief({ kept_out: o.banned }) })) } }),
         strikes: p.strikes, said_in_48_hours: p.lines, from_players: p.said.map((t) => ({ at: when(t.at, 19), ...brief({ said: t.text, trouble: t.trouble, strike: t.strike }) })),
       };
@@ -337,13 +344,18 @@ export const TOOLS: Record<string, Tool> = {
   }),
   list_codes: tool({
     title: 'Codes', reads: true,
-    about: 'The codes that let somebody into the city at once, given or paid for, 50 at a time: who each is for, who has it now (driver, for get_player), whether it is good and until when, and how many answers it had.',
+    about: 'The codes that let somebody into the city at once, given or paid for, 50 at a time: who each is for, who has it now (driver, for get_player), whether it is good and until when, how many answers it had, about what these cost and what is left of its price (cost_euros, profit_euros), and the same for all of a kind together, on all pages (all_together).',
     takes: z.strictObject({ kind: z.enum(['paid', 'friend', 'press', 'gift', 'prize', 'test']).optional(), page: Page }),
     async run({ kind, page }) {
-      const { list, ...rest } = part(await everyCode(500, kind), page, 50);
+      const [all, each] = await Promise.all([everyCode(500, kind), answer()]), { list, ...rest } = part(all, page, 50);
+      const sum = (those: Code[]) => ({ codes: those.length, answers: those.reduce((n, c) => n + c.said, 0), cost_euros: n1(those.reduce((n, c) => n + c.cost, 0), 2), profit_euros: n1(those.reduce((n, c) => n + c.profit, 0), 2) });
       return {
         ...rest, link: `${link('')}`.replace(/-$/, '') + '<code>', payments: !sells() ? 'closed: the keys of Stripe are missing' : testing() ? 'open, with a test key' : 'open',
-        codes: list.map((c) => ({ ...(c.kind !== 'paid' && { id: c.id }), code: c.code && shown(c.code), kind: c.kind, ...brief({ finer: c.fine, for: c.name, driver: c.player?.slice(0, 8) }), ...(c.kind === 'paid' && { euros: euro(c.cents) }), made: when(c.at), state: { new: `not used yet, good for ${c.hours} hours from the first time`, good: `good until ${when(c.until)}`, over: `over since ${when(c.until)}`, gone: c.kind === 'paid' ? 'the money went back' : 'taken back' }[c.is], answers: c.said })),
+        cost_and_profit: {
+          means: `Estimates. cost_euros: the answers of a code times euros_per_answer, which is what Claude and ElevenLabs took in the last ${LATELY} days at list prices, by all answers of those days; null: nobody was answered then, and nothing is counted as cost. profit_euros: the price without ${VAT * 100}% VAT and what Stripe keeps (${FEE.each} and ${FEE.part * 100}%), without that cost. A code that nobody paid for, or whose money went back, has only its cost. The server is not in it. all_together: of the codes on all pages`,
+          euros_per_answer: n1(each, 4), all_together: kind ? sum(all) : { ...sum(all), by_kind: Object.fromEntries(Object.entries(Object.groupBy(all, (c) => c.kind)).map(([k, those]) => [k, sum(those!)])) },
+        },
+        codes: list.map((c) => ({ ...(c.kind !== 'paid' && { id: c.id }), code: c.code && shown(c.code), kind: c.kind, ...brief({ finer: c.fine, for: c.name, driver: c.player?.slice(0, 8) }), ...(c.kind === 'paid' && { euros: euro(c.cents) }), made: when(c.at), state: { new: `not used yet, good for ${c.hours} hours from the first time`, good: `good until ${when(c.until)}`, over: `over since ${when(c.until)}`, gone: c.kind === 'paid' ? 'the money went back' : 'taken back' }[c.is], answers: c.said, cost_euros: n1(c.cost, 2), profit_euros: n1(c.profit, 2) })),
       };
     },
   }),

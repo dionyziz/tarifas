@@ -44,6 +44,11 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .rail form { margin-top: auto; padding-top: 14px; }
 .rail .out { padding: 8px 10px; border: 0; background: none; color: #a6a298; font-weight: 500; font-size: 13px; cursor: pointer; }
 .rail .out:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+/* the time in the game: the same in every city, and it runs by itself */
+.hour { display: flex; align-items: center; gap: 7px; min-height: 22px; font-size: 12px; color: #a6a298; white-space: nowrap; }
+.hour b { min-width: 4.2ch; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: #f1eee6; }
+.hour svg { color: var(--cab); }
+.rail .hour { margin: -4px 10px 16px; }
 .dot { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
 .dot.warn { background: var(--queue); } .dot.off { background: #8f8b81; } .dot.bad { background: var(--bad); } .dot.pass { background: #6d9bf0; }
 /* a city is a blue road sign, wherever it is named */
@@ -135,16 +140,43 @@ section > header ~ header { margin-top: 22px; padding-top: 16px; border-top: 1px
 .acts legend { padding: 0 0 6px; font-size: 14px; font-weight: 600; }
 .acts .mute { font-weight: 600; color: var(--bad); }
 .acts .note:empty { display: none; }
-.player { position: fixed; z-index: 4; top: 16px; right: clamp(12px, 3vw, 32px); width: 350px; max-height: calc(100dvh - 104px); overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 12px; padding: 14px 18px 18px; background: #fff; border: 1px solid var(--rule); border-radius: 10px; box-shadow: 0 8px 32px rgb(27 26 23 / .22); }
+.player { position: fixed; z-index: 4; top: 16px; right: clamp(12px, 3vw, 32px); width: 384px; max-height: calc(100dvh - 104px); overflow: hidden auto; overscroll-behavior: contain; display: grid; gap: 14px; padding: 14px 18px 0; background: #fff; border: 1px solid var(--rule); border-radius: 12px; box-shadow: 0 8px 32px rgb(27 26 23 / .22); }
 .player:focus-visible { outline: 0; }
-.player .top { display: flex; align-items: center; gap: 10px; }
+.player > [role=status] { padding-bottom: 18px; }
+.player .top { display: flex; align-items: center; gap: 12px; }
+.player .top h2 { font-size: 19px; line-height: 1.15; }
+.player .top h2 small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 500; color: var(--soft); }
 .player .top button { margin: -4px -8px -4px auto; width: 40px; height: 40px; border: 0; background: none; font-size: 26px; line-height: 1; cursor: pointer; }
-.player .top .plate { display: grid; place-content: center; cursor: default; }
-.player dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; font-size: 14px; line-height: 1.4; }
-.player dt { color: var(--soft); }
+.player .top .plate { display: grid; place-content: center; width: 46px; height: 32px; font-size: 17px; cursor: default; }
+.player .doing { display: flex; gap: 8px; margin-top: -4px; font-size: 14px; line-height: 1.4; color: var(--soft); }
+.player .doing .dot { margin-top: 6px; }
+/* at a glance: whether they pay, how long they have been coming, and whether there was trouble */
+.player .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.player .tags .pill { padding: 3px 10px; font-size: 12.5px; white-space: normal; }
+.player .nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; padding: 12px 0; border-block: 1px solid var(--rule); }
+.player .nums div { padding: 0 10px; border-left: 1px solid var(--rule); } .player .nums div:first-child { padding-left: 0; border-left: 0; }
+.player .nums dt { font-size: 12px; color: var(--soft); }
+.player .nums dd { font: 700 23px/1.2 var(--text); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.player .nums small { display: block; font-size: 11.5px; line-height: 1.3; color: var(--soft); }
+.player h3 { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.player h3 i { margin: 0 0 0 auto; }
+.player h4 { margin: 8px 0 12px; font-size: 12px; font-weight: 500; color: var(--soft); }
+.player .lately h4 + .chart { margin-top: 16px; }
+.player .lately .chart { padding-left: 26px; }
+/* their passes: what each is and left, and how much of its time is still to come */
+.player .pay ul { margin-top: 6px; display: grid; gap: 10px; }
+.player .pay li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; font-size: 14px; }
+.player .pay li > i { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; color: #136a38; } .player .pay li > i.minus { color: var(--bad); }
+.player .pay li > small { grid-column: 1 / -1; font-size: 12.5px; color: var(--soft); }
+.player .pay li.off > b { font-weight: 600; color: var(--soft); }
+.player .pay .gauge { grid-column: 1 / -1; height: 6px; margin: 6px 0 3px; } .player .pay .gauge i { background: var(--ok); }
+.player .sheet { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 13.5px; line-height: 1.4; }
+.player .sheet dt { color: var(--soft); }
 .player ul { margin-top: 4px; list-style: none; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
 .player li.bad { color: var(--bad); }
 .player .links { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; }
+/* what can be done to them stays in sight at the foot, however long the card is */
+.player > .acts { position: sticky; bottom: 0; margin: 0 -18px; padding: 12px 18px 14px; background: #fff; border-top: 1px solid var(--rule); }
 @media (max-width: 620px) { .player { inset: auto 0 0; width: auto; max-height: 78dvh; border-width: 1px 0 0; border-radius: 14px 14px 0 0; } } /* over the wireless as well, for as long as it is open */
 .item[id] { scroll-margin: 20px 0 80px; }
 .item[id]:target { background: #fff6d9; box-shadow: -12px 0 #fff6d9, 12px 0 #fff6d9; }
@@ -632,6 +664,7 @@ section > .upload { margin-top: 30px; }
 .sift a { padding: 6px 0; font-weight: 600; text-decoration: none; }
 .sift a[aria-current] { box-shadow: inset 0 -2px var(--ink); }
 .sift span { color: var(--soft); font-weight: 400; }
+.sift i { margin: 0 0 0 5px; vertical-align: 1px; } /* what the group has left, or cost */
 
 /* ---- on a phone: the name on top, the five that matter at the foot. The rest of the rail opens over the page */
 @media (max-width: 760px) {
@@ -639,13 +672,16 @@ section > .upload { margin-top: 30px; }
   .app { display: block; padding-bottom: 62px; }
   .rail { display: none; }
   .rail[data-open] { position: fixed; z-index: 3; inset: 43px 0 61px; height: auto; display: flex; padding: 12px 14px 16px; }
-  .rail[data-open] .brand, .rail[data-open=towns] > :not(.town, .towns) { display: none; }
+  .rail[data-open] :is(.brand, .hour), .rail[data-open=towns] > :not(.town, .towns) { display: none; }
   .rail[data-open] h2:first-of-type, .rail[data-open=towns] h2 { margin-top: 8px; }
   .rail[data-open] a { padding-block: 11px; font-size: 15.5px; }
   .app:has(.listen) .rail[data-open] { padding-bottom: 108px; } /* the wireless bar lies over its foot */
   .bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; height: 43px; padding: 0 16px; background: var(--ink); color: #fff; }
   .bar b { font-weight: 900; font-size: 19px; color: var(--cab); }
-  .bar em { display: flex; align-items: center; gap: 6px; margin-left: auto; font-style: normal; font-size: 12.5px; color: #c9c5ba; }
+  .bar em { display: flex; align-items: center; gap: 6px; margin-left: 14px; font-style: normal; font-size: 12.5px; color: #c9c5ba; }
+  .bar em { white-space: nowrap; }
+  .bar .hour { margin-left: auto; gap: 5px; } .bar .hour b { font-weight: 700; font-size: 14px; color: #f1eee6; } .bar .hour span { display: none; } /* the moon or the sun says which clock it is */
+  .bar .hour svg { flex: none; width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .dock { position: fixed; z-index: 3; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, 1fr); height: 61px; padding: 0 4px env(safe-area-inset-bottom); background: #fff; border-top: 1px solid var(--rule); }
   .dock :is(a, button) { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; border: 0; background: none; font-size: 10.5px; font-weight: 600; color: var(--soft); text-decoration: none; cursor: pointer; }
   .dock svg { width: 22px; height: 22px; }
