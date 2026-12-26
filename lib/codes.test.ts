@@ -82,6 +82,7 @@ test('who has paid, and who only has a code', async () => {
   const all = await holders([P, Q, R, S, T]), [p, q, s] = [P, Q, S].map((x) => all.get(x)!);
   assert.deepEqual([p.bought, p.now?.kind, p.now?.fine], [940, 'paid', false]);
   assert.deepEqual([q.bought, q.now?.kind, q.now?.name, q.now?.fine], [270, 'gift', 'Κλήρωση', true]);
+  assert.deepEqual([p.free, q.free, s.free], [[], ['gift'], []]); // what nobody paid for is told apart from what was bought
   assert.deepEqual([s.bought, s.now, all.has(R), all.has(T)], [270, null, false, false]);
   assert.equal((await holders([])).size, 0);
 });

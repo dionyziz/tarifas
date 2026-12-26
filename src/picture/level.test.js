@@ -93,3 +93,58 @@ test('half of the players are in a trial, always the same ones, also where the b
     location.search = '?q=low';
   }
 });
+
+test('a computer climbs back a level at a time, and one that it cannot take is left alone for longer every time', async () => {
+  let n = 0, kept = {};
+  const KEY = 'tarifas-level', was = Object.getOwnPropertyDescriptor(globalThis, 'navigator'), mac = { vendor: '', platform: 'MacIntel', userAgent: 'Firefox', maxTouchPoints: 0 };
+  const opens = async (search = '', what) => ((location.search = search), Object.defineProperty(globalThis, 'navigator', { value: { ...mac, ...what }, configurable: true }), import('../level.js?climbs' + n++)), later = (days) => (kept[KEY] = kept[KEY].replace(/\d{13}/, (t) => t - days * 86400e3));
+  const begins = (level, more) => (kept = { [KEY]: JSON.stringify({ level, at: Date.now(), ...more }) });
+  try {
+    globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => void (kept[k] = String(v)) };
+    begins('low'); // as it was kept before there was a way back
+    let p = await opens();
+    assert.deepEqual([p.LEVEL, p.TRIAL, p.higher()], ['low', false, 'medium']);
+    p = await opens();
+    assert.deepEqual([p.LEVEL, p.TRIAL], ['medium', true]);
+    assert.deepEqual([p.settle(), p.higher()], ['medium', 'high'], 'the same visit may show that it can, and has time for more');
+    p = await opens();
+    assert.deepEqual([p.LEVEL, p.TRIAL, p.higher(), p.settle()], ['high', true, false, 'high']);
+    p = await opens();
+    assert.deepEqual([p.LEVEL, p.TRIAL], ['high', false]);
+    later(40);
+    assert.equal((await opens()).LEVEL, 'high', 'whatever its card is called');
+
+    for (const days of [1, 2, 4, 8]) {
+      assert.equal(p.lower(), 'medium');
+      p = await opens();
+      assert.deepEqual([p.LEVEL, p.TRIAL, p.higher()], ['medium', false, false], 'not on the same day');
+      later(days - 0.1);
+      assert.equal((await opens()).higher(), false, 'nor before ' + days);
+      later(0.2);
+      assert.equal((await opens()).higher(), 'high');
+      p = await opens();
+    }
+    begins('medium');
+    assert.equal((await opens()).lower(), 'low');
+    assert.equal((await opens()).higher(), 'medium', 'something else was running, perhaps: it did not climb there');
+
+    begins('high');
+    assert.equal((await opens()).lower(true), 'medium');
+    p = await opens();
+    assert.deepEqual([p.higher(), p.lower()], [false, 'low'], 'it lost its graphics there');
+    later(13);
+    assert.equal((await opens()).higher(), false);
+
+    begins('low');
+    assert.equal((await opens('?q=low')).higher(), false, 'whoever asks for a level gets that one');
+    begins('light');
+    assert.equal((await opens('', { maxTouchPoints: 5 })).higher(), false, 'an iPad that says it is a Mac');
+    globalThis.localStorage = { getItem: () => kept[KEY], setItem: () => { throw new Error('not allowed'); } };
+    begins('low');
+    assert.equal((await opens()).higher(), false, 'nothing can be kept');
+  } finally {
+    delete globalThis.localStorage;
+    if (was) Object.defineProperty(globalThis, 'navigator', was);
+    location.search = '?q=low';
+  }
+});

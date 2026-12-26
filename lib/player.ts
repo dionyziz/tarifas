@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { FIRST } from '../src/cities/signs.js';
 import { around } from './bans';
 import { cityOf, everywhere, type Id, streets } from './city';
-import { holders, type Holder } from './codes';
+import { holders, type Holder, type Kind } from './codes';
 import { rows } from './db';
 import { strikes, transcript, type Talk } from './moderate';
 import { settled } from './settings';
@@ -46,6 +46,24 @@ export async function player(who: string | number, at: Id = FIRST): Promise<Play
     first: p?.first ?? null, last: p?.last ?? null, shifts: sum('shifts'), seconds: sum('seconds'), km: sum('km'), cities: shifts.map((s) => ({ city: cityOf(s.city), shifts: s.shifts })), rides: mine?.all || 0, today: mine?.today || 0, pass: pass?.now || null, bought: pass?.bought || 0, known,
     strikes: bad.length, said: talks.talks.slice(0, LAST).map(({ id, at, text, strike, trouble }) => ({ id, at, text, strike, trouble })), lines: talks.of || 0,
   };
+}
+export const ORDERS = ['hours', 'rides', 'days'] as const;
+export type Order = (typeof ORDERS)[number];
+const COLUMN: Record<Order, string> = { hours: 'seconds', rides: 'rides', days: 'days' };
+/** days: different ones on which they began a shift, by the calendar of Athens. rides: brought to their end. last: when they were last at the wheel. bought: cents for passes, without what went back. free: the kinds of code that nobody paid for and that they have or had. */
+export type Top = { id: string; days: number; shifts: number; seconds: number; rides: number; last: number; pass: Holder['now']; bought: number; free: Kind[] };
+type Row = Pick<Top, 'id' | 'days' | 'shifts' | 'seconds' | 'rides' | 'last'>;
+const FRESH = 60_000, counted = new Map<string, { at: number; is: Promise<Row[]> }>(); // milliseconds. The count goes over every shift there ever was, and get_stats is asked often: whoever asks for the same within a minute gets the same
+/** The players with the most hours at the wheel, rides or days, in all cities together and since the first day, the first of them first. Who is level in rides or days comes by the hours. What they paid is read anew every time: an admin can change it. */
+export async function top(by: Order = 'hours', most = 20): Promise<Top[]> {
+  const key = `${by} ${most}`, was = counted.get(key), now = was && Date.now() - was.at < FRESH ? was : { at: Date.now(), is: rows<Row>(sql`
+    select * from (
+      select s.player_id as id, count(distinct (s.started_at at time zone 'Europe/Athens')::date)::int as days, count(*)::int as shifts, coalesce(sum(s.seconds), 0)::int as seconds, coalesce(max(r.n), 0)::int as rides, (extract(epoch from max(s.seen_at)) * 1000)::float8 as last
+      from sessions s left join (select player_id, count(*)::int as n from rides where outcome = 'paid' group by player_id) r on r.player_id = s.player_id group by s.player_id
+    ) p order by ${sql.raw(COLUMN[by] || COLUMN.hours)} desc, seconds desc, id limit ${most}`) };
+  if (now !== was) counted.set(key, now), now.is.catch(() => counted.get(key) === now && counted.delete(key));
+  const list = await now.is, has = await holders(list.map((p) => p.id));
+  return list.map((p) => { const h = has.get(p.id); return { ...p, pass: h?.now || null, bought: h?.bought || 0, free: h?.free || [] }; });
 }
 /** Who is kept out of the city now, whoever comes back last at the end. */
 export async function barred() {

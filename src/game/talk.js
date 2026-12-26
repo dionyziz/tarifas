@@ -50,7 +50,7 @@ export const status = () => fetch('talk/status').then((r) => (r.ok && /json/.tes
 
 // ---------------------------------------------------------------- hearing
 const TAP = `registerProcessor('tap', class extends AudioWorkletProcessor {
-  constructor() { super(); this.k = sampleRate / 16000; this.at = this.sum = this.n = this.i = this.top = 0; this.buf = new Int16Array(1600); this.port.onmessage = () => this.send(true); }
+  constructor() { super(); this.k = sampleRate / 16000; this.at = this.sum = this.n = this.i = this.top = 0; this.buf = new Int16Array(1600); this.port.onmessage = ({ data }) => (data ? (this.over = true) : this.send(true)); }
   send(last) { this.port.postMessage({ pcm: this.buf.slice(0, this.i), level: this.top, last }); this.i = this.top = 0; }
   process([input]) {
     for (const s of input[0] || []) {
@@ -62,7 +62,7 @@ const TAP = `registerProcessor('tap', class extends AudioWorkletProcessor {
       this.buf[this.i++] = v * 32767;
       if (this.i === 1600) this.send(false);
     }
-    return true;
+    return !this.over;
   }
 });`;
 
@@ -125,22 +125,29 @@ export class Mic {
     return true;
   }
   drop() {
-    for (const t of this.tracks || []) (t.onended = null), t.stop();
-    this.node?.disconnect();
-    this.node = this.tracks = null;
+    this.shut();
     hears(false);
+  }
+  /** Nothing more comes from this one. A microphone that has been stopped goes on giving silence, a piece every tenth of a second: until 26 Dec 2026 whoever had opened another one sent that between the pieces of their voice, and was heard in shreds on the wireless until they loaded the page again. */
+  shut() {
+    for (const t of this.tracks || []) (t.onended = null), t.stop();
+    this.source?.disconnect();
+    if (this.node) (this.node.port.onmessage = null), this.node.port.postMessage('over');
+    this.node = this.source = this.tracks = null;
   }
   /** Another one of those that are plugged in. */
   change(ctx, id) {
     this.id = id;
     localStorage.setItem('tarifas-mic', id);
-    this.drop();
+    this.shut(); // and not drop(): an iPhone would go over to playing only, and back again before the next one has opened
     this.asked = null;
     return this.allow(ctx);
   }
   listen(ctx, source) {
+    this.source = source;
     this.node = new AudioWorkletNode(ctx, 'tap', { numberOfOutputs: 0 });
     this.node.port.onmessage = ({ data }) => {
+      if (data.level >= NOTHING) this.tried = null; // it works. If a call or another app takes it away later, it can be opened anew once more
       this.air?.(data);
       this.test?.(data.level);
       if (this.on) this.on(data);

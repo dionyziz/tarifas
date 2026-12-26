@@ -615,6 +615,8 @@ section > .upload { margin-top: 30px; }
 
 /* codes */
 .key { font: 700 18px/1.2 var(--cond); letter-spacing: .06em; white-space: nowrap; }
+/* who is first: the column that puts them in order stands out */
+.ranks td { vertical-align: middle; } .ranks :is(td, th).lit { color: var(--ink); font-weight: 700; } .ranks .kind { margin-left: 6px; } .ranks td > .kind:first-child, .ranks .kind + .kind { margin-left: 0; }
 .codes td { vertical-align: middle; }
 .codes td > .soft { display: block; }
 .codes .act { display: flex; gap: 6px; justify-content: flex-end; }

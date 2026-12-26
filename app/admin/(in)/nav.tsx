@@ -13,7 +13,7 @@ export type Glance = { towns: Town[]; players: number; paid: number; heed: numbe
 type Part = { key: string; name: string; pages: [to: string, name: string][] };
 /** The parts about the whole game, each with its pages. The first one opens with the part. What a new page shows and does gets a tool in lib/mcp.ts in the same pull request, see README.md. */
 const PARTS: Part[] = [
-  { key: 'players', name: 'Παίκτες', pages: [['/admin/players', 'Ποιοι έρχονται'], ['/admin/players/road', 'Τι κάνουν στον δρόμο'], ['/admin/players/devices', 'Συσκευές και εικόνα'], ['/admin/players/barred', 'Αποκλεισμένοι']] },
+  { key: 'players', name: 'Παίκτες', pages: [['/admin/players', 'Ποιοι έρχονται'], ['/admin/players/top', 'Οι πρώτοι'], ['/admin/players/road', 'Τι κάνουν στον δρόμο'], ['/admin/players/devices', 'Συσκευές και εικόνα'], ['/admin/players/barred', 'Αποκλεισμένοι']] },
   { key: 'money', name: 'Χρήματα', pages: [['/admin/money', 'Έσοδα και κέρδος'], ['/admin/money/sales', 'Όλες οι αγορές'], ['/admin/codes', 'Πάσα και κωδικοί'], ['/admin/money/prices', 'Τιμές']] },
   { key: 'talk', name: 'Κουβέντες', pages: [['/admin/stories', 'Ιστορίες'], ['/admin/questions', 'Ερωτήσεις']] },
   { key: 'wireless', name: 'Ασύρματος', pages: [['/admin/wireless', 'Κοινότητα'], ['/admin/wireless/said', 'Τι ειπώθηκε'], ['/admin/wireless/strikes', 'Προειδοποιήσεις'], ['/admin/wireless/settings', 'Ρυθμίσεις']] },

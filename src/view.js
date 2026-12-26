@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { angle } from './angle.js';
 import { U } from './world/materials.js';
-import { lower, PLATES, SMALL } from './level.js';
+import { higher, lower, PLATES, settle, SMALL, TRIAL } from './level.js';
 import { Pace } from './picture/pace.js';
 import { NEW } from './look.js';
 import { ambient } from './world/ambient.js';
@@ -398,7 +398,7 @@ const SCALE = 'tarifas-scale';
 function keptScale() {
   try {
     const k = +localStorage.getItem(SCALE);
-    if (k >= 0.5 && k <= 2) return k;
+    if (k >= 0.5 && k <= 2) return TRIAL ? Math.min(k, 1) : k; // the level before had fewer to begin with
   } catch {} // storage may be switched off
   return innerWidth * innerHeight * Math.min(devicePixelRatio, 1.5) ** 2 > 3.4e6 ? 0.85 : 1;
 }
@@ -463,7 +463,11 @@ export class View {
       shadows.call(renderer.shadowMap, lights, ...more);
       if (lights.length) this.send(); // a scene, and not a step over the whole picture
     };
-    this.pace = new Pace(q, keptScale(), { rescale: () => this.resize(), keep: keepScale, lower, thin: () => this.thin() });
+    const level = (why, change) => () => {
+      const to = change();
+      if (to) this.onLevel?.(to, why);
+    };
+    this.pace = new Pace(q, keptScale(), { rescale: () => this.resize(), keep: keepScale, lower: level('slow', () => lower()), higher: level('spare', higher), settle: level('fits', settle), thin: () => this.thin() }, TRIAL);
     this.resize();
   }
 
@@ -542,10 +546,10 @@ export class View {
   due(now) {
     return this.pace.due(now);
   }
-  /** ms: since the last one. */
-  adapt(ms) {
+  /** ms: since the last one, page: how many of them our own code takes. */
+  adapt(ms, page) {
     if (document.hidden) this.pace.forget();
-    else this.pace.adapt(ms);
+    else this.pace.adapt(ms, page);
   }
 
   /** whole: false leaves out all that is worked out on the finished picture (warm.js): what there is to draw has been drawn once, and that is enough there. */

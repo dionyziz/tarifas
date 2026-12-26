@@ -30,9 +30,11 @@ export function even(beat) {
 
 export class Pace {
   /** q: the level, see level.js. scale: how fine to begin with; 1 is what the level says. on: rescale() after the scale has changed,
-      keep(scale) for the next visit, lower() when this level is too much for the machine, thin() when there should be less in the picture right now, and then less again. */
-  constructor(q, scale, on) {
+      keep(scale) for the next visit, lower() when this level is too much for the machine, thin() when there should be less in the picture right now, and then less again,
+      higher() when it could do with more, from the next visit on. tried: this visit is to show whether it can, and settle() says that it does. */
+  constructor(q, scale, on, tried = false) {
     Object.assign(this, { q, scale, on });
+    Object.assign(this, { proves: tried, starts: 15, fits: 0, spare: 0 }); // judgements to sit out, those for and against this level, and for and against the next one up
     this.most = 1; // how far up the scale may go: as many pixels as the screen has
     this.every = 1; // 2: every second picture that the screen could show
     // ms between two that the screen could show: taken for 60 a second at least, until it is clear that this one shows fewer, as some do to save power
@@ -61,8 +63,8 @@ export class Pace {
     return true;
   }
 
-  /** ms: since the last picture was drawn. Judged every 0.7 s by all but the slowest tenth, so that a hitch costs nothing. */
-  adapt(ms) {
+  /** ms: since the last picture was drawn, page: how many of them our own code takes. Judged every 0.7 s by all but the slowest tenth, so that a hitch costs nothing. */
+  adapt(ms, page = 0) {
     if (ms > 1000) return this.forget();
     this.times.push(ms);
     if ((this.span += ms) < 700) return;
@@ -80,18 +82,42 @@ export class Pace {
     // twice as long, to see what it did. An even 30 a second is 33 ms, and one that now makes it and now misses it is at 40 or so and never slow for long
     this.heavy += mean > 38 ? 1 : this.heavy > 0 ? -1 : 0;
     // and half the width and height is better than ten pictures a second, see coarser()
-    if (this.heavy === 15) this.on.thin?.(), (this.heavy = -15), (this.least = Math.min(this.least, 0.5));
+    if (this.heavy === 15) this.on.thin?.(), (this.heavy = -15), (this.least = Math.min(this.least, 0.5)), this.gives();
     if (this.check) this.recheck(mean);
     if (this.rest-- > 0) return;
     if (this.last.push(mean) > 8) this.last.shift();
     // twenty seconds more of this than of anything better: next time with less in it
     this.hard = Math.max(0, this.hard + (mean > (this.q.slow ? 50 : 40) ? 1 : -1));
-    if (this.hard === 30) this.on.lower();
+    if (this.hard === 30) this.on.lower(), (this.proves = false), (this.spare = NaN);
     const late = t.filter((x) => x > this.screen * this.every * 1.4).length / t.length;
+    this.weigh(mean, late, page);
     if (this.turns(late)) return;
     // finer than the level asks for only while hardly any picture comes late, and no step up may make more of them late than before
     if (mean > this.goal(this.scale) || late > (this.scale > 1 ? 0.07 : this.tried ? this.before + 0.07 : 1)) this.coarser(mean);
     else this.finer(mean, late);
+  }
+  /** Is this level the right one? Only the next visit gets another: to change all that stands in the streets takes as long as to load the page. */
+  weigh(mean, late, page) {
+    const { scale } = this, usual = Math.max(18.7, this.goal(0.7));
+    if (this.proves) {
+      // the better picture must not cost what the lesser one had: half a minute more of that than of anything else and it goes back, a minute more of the other and it stays
+      if (this.starts-- > 0) return;
+      this.fits += mean < usual * 1.15 && scale >= 0.8 ? 1 : -1;
+      if (this.fits === -40) this.gives();
+      if (this.fits === 85) this.on.settle?.(), (this.proves = false);
+      return;
+    }
+    // Two minutes of this, and each moment of anything else takes back two. As quick as the screen, or 60 a second, and still that with every pixel there is, or with so many more than the level asks for that they take half as long again.
+    // One that is held to 30 has shown that it cannot do 60 (see cools), and where our own code takes most of the time more to draw is more for that as well
+    const quick = mean <= usual && late < 0.07 && page < 12 && !(this.q.slow && this.every > 1), more = scale >= this.most - 0.01 || (scale ** 1.5 * 16.7) / mean > 1.4;
+    this.spare = Math.max(0, this.spare + (quick && more ? 1 : -2));
+    if (this.spare === 170) this.on.higher?.(), (this.spare = NaN);
+  }
+  /** Too much after all: back to the level before, and no more trying today. */
+  gives() {
+    if (this.proves) this.on.lower();
+    this.proves = false;
+    this.spare = NaN;
   }
   /** Nothing was drawn for a while, or nobody looked. */
   forget() {

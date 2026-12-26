@@ -8,7 +8,7 @@ const page = { hidden: false, fullscreenElement: null, addEventListener: (what, 
 const box = { connect: (to) => to, disconnect() {} }, stream = () => ({ getTracks: () => [], getAudioTracks: () => [{ stop() {} }] });
 let ask;
 Object.assign(globalThis, { document: page, location: new URL('http://localhost/'), localStorage: { getItem: () => null, setItem() {} } });
-Object.assign(globalThis, { BiquadFilterNode: function () { return { ...box }; }, AudioWorkletNode: function () { return { ...box, port: {} }; } });
+Object.assign(globalThis, { BiquadFilterNode: function () { return { ...box }; }, AudioWorkletNode: function () { return { ...box, port: { postMessage() {} } }; } });
 Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'iPhone Safari', vendor: 'Apple Computer, Inc.', audioSession: set, mediaDevices: { getUserMedia: () => ask() } } });
 const { aloud } = await import('./aloud.js'), { Mic } = await import('./talk.js');
 const ctx = { audioWorklet: { addModule: async () => {} }, createMediaStreamSource: () => ({ ...box }) };

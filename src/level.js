@@ -13,8 +13,8 @@ export const LEVELS = {
   // sea: in how many places the water looks for what it mirrors (world/sea.js)
   // contact: steps of the finest shadows. round: polished things mirror the houses round them. beams: steps of sunlight through the air
   high: { squares: 2, sea: 12, walls: 1, fine: 0.8, blur: 1, contact: 8, round: 1, beams: 12, pixelRatio: 1.5, pixels: 3.3e6, sharp: 8.3e6, msaa: 4, shadow: 2048, radius: 900, further: 1300, skyline: 2200, detail: 330, traffic: 90, cars: 170, people: 60 },
-  medium: { squares: 3, sea: 10, fine: 0.82, blur: 1, contact: 6, round: 1, beams: 8, pixelRatio: 1.0, msaa: 4, shadow: 2048, radius: 700, further: 1000, skyline: 2200, detail: 250, traffic: 70, cars: 130, people: 44 },
-  low: { squares: 5, sea: 6, mirror: [512, 155], pixelRatio: 0.8, msaa: 2, shadow: 1024, radius: 520, detail: 180, traffic: 46, cars: 84, people: 26, near: 32, close: 46, skyline: 1500, tile: 512 },
+  medium: { squares: 3, sea: 10, fine: 0.82, blur: 1, contact: 6, round: 1, beams: 8, pixelRatio: 1.0, sharp: 3.3e6, msaa: 4, shadow: 2048, radius: 700, further: 1000, skyline: 2200, detail: 250, traffic: 70, cars: 130, people: 44 },
+  low: { squares: 5, sea: 6, mirror: [512, 155], pixelRatio: 0.8, sharp: 2.1e6, msaa: 2, shadow: 1024, radius: 520, detail: 180, traffic: 46, cars: 84, people: 26, near: 32, close: 46, skyline: 1500, tile: 512 },
   phone: { squares: 5, sea: 6, mirror: [448, 135], pixelRatio: 1.25, most: 0.95e6, screen: 2.2e6, msaa: 2, shadow: 1024, radius: 440, detail: 150, traffic: 34, cars: 48, people: 18, near: 24, close: 36, skyline: 900, slow: 34, tile: 512, sheet: 1024 },
   // for a phone that has already lost the picture once
   light: { squares: 5, mirror: [448, 135], pixelRatio: 1, most: 0.6e6, screen: 1.4e6, msaa: 0, shadow: 512, radius: 340, detail: 115, traffic: 24, cars: 36, people: 10, near: 20, close: 28, skyline: 700, slow: 34, tile: 256, sheet: 512 },
@@ -22,24 +22,27 @@ export const LEVELS = {
   least: { squares: 5, mirror: [256, 77], pixelRatio: 0.75, most: 0.35e6, screen: 0.7e6, msaa: 0, shadow: 512, radius: 240, detail: 80, traffic: 16, cars: 24, people: 6, near: 16, close: 20, skyline: 500, slow: 40, tile: 256, sheet: 512 },
 };
 export const BELOW = { high: 'medium', medium: 'low', low: 'light', phone: 'light', light: 'least' };
-const STORE = 'tarifas-level', KEEP = 14 * 86400e3;
+/** And back up, for computers alone. A phone that shows 60 a second for a moment gets hot, and one that runs out of memory says nothing before it closes the page: of 172 phones on 25 Dec 2026 none had time to spare. */
+const ABOVE = { least: 'light', light: 'low', low: 'medium', medium: 'high' };
+const STORE = 'tarifas-level', DAY = 86400e3, KEEP = 14 * DAY;
 
-/** What this machine could take the last time, for two weeks. */
-function known() {
+/** What this machine could take the last time, for two weeks. climbed: it got there from below, and stays longer than that. trial: and has not shown yet that it can. waits: for so many days it does not try again, from `at` on. lost: it was too much for the card itself, and is not tried again. */
+const known = (() => {
   try {
-    const { level, at } = JSON.parse(localStorage.getItem(STORE));
-    return Date.now() - at < KEEP && LEVELS[level] ? level : null;
+    const was = JSON.parse(localStorage.getItem(STORE));
+    return LEVELS[was.level] && (was.climbed || Date.now() - was.at < KEEP) ? was : {};
   } catch {
-    return null;
+    return {};
   }
-}
-function keep(level) {
+})();
+/** The level that is kept, or false where nothing can be. */
+function keep(level, more) {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ level, at: Date.now() }));
+    localStorage.setItem(STORE, JSON.stringify({ level, at: Date.now(), ...more }));
   } catch {
     return false;
   }
-  return true;
+  return level;
 }
 /** What the graphics card calls itself. Null: there is none. */
 function card() {
@@ -72,15 +75,18 @@ export const killed = (() => {
 export const fell = /^till (open|ready|slow)$/.test(killed?.last);
 /** What was too much a moment ago is too much again: a phone begins with less then, from now on. On a computer that was closed with the browser open, the mark says nothing. */
 export const after = (level, killed) => (killed?.ago < 120 && /phone|light/.test(level) && BELOW[level]) || level;
+// an iPad with a keyboard says that it is a Mac with a mouse, but no Mac can be touched
+const HANDHELD = TOUCH || (globalThis.navigator?.maxTouchPoints > 1 && /Mac|iPad/.test(navigator.platform));
 function first() {
-  // an iPad with a keyboard says that it is a Mac with a mouse, but no Mac can be touched
   // An iPhone does not say which one it is, and is not to be bothered for nothing while it loads
-  if (TOUCH || (navigator.maxTouchPoints > 1 && /Mac|iPad/.test(navigator.platform))) return /Android/.test(navigator.userAgent) ? byChip(card()) : 'phone';
+  if (HANDHELD) return /Android/.test(navigator.userAgent) ? byChip(card()) : 'phone';
   return byCard(card());
 }
-const usual = LEVELS[asked] ? asked : known() || first();
+const usual = LEVELS[asked] ? asked : known.level || first();
 export const LEVEL = asked ? usual : after(usual, killed);
 if (LEVEL !== usual) keep(LEVEL);
+/** Whether this level is only tried: one that turns out to be too much is left at once, see picture/pace.js. */
+export const TRIAL = !asked && !!known.trial;
 
 /** Phones get smaller pictures: a third of the download and a quarter of the memory. */
 export const LIGHT = LEVEL === 'light' || LEVEL === 'least';
@@ -167,8 +173,16 @@ export function restart(why = 'card', going = false) {
   location.reload();
 }
 
-/** From the next time the page opens, one level less. False if there is none. */
-export function lower() {
-  const level = BELOW[LEVEL];
-  return !!level && !asked && keep(level);
+/** From the next time the page opens, one level less: that one, or false if there is none. lost: because the graphics are gone, and not because it was slow.
+    One that had climbed to this level stays away from it for a day, and after the next time for two, then four, or it would be up and down for ever. */
+export function lower(lost = known.lost) {
+  const level = BELOW[LEVEL], waits = known.climbed ? Math.min(14, 2 * known.waits || 1) : 0;
+  return !!level && !asked && keep(level, { waits, ...(lost && { lost }) });
 }
+/** It has time to spare: one level more from the next time on, to see whether it can. False if that is not to be tried. */
+export function higher() {
+  const level = ABOVE[LEVEL], { lost, waits = 0, at } = known;
+  return !!level && !asked && !HANDHELD && !lost && !(Date.now() - at < waits * DAY) && keep(level, { waits, climbed: true, trial: true });
+}
+/** And it can. */
+export const settle = () => !asked && keep(LEVEL, { waits: known.waits, climbed: true });

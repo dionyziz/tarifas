@@ -6,7 +6,7 @@ const page = { fullscreenElement: null, exitFullscreen: async () => void (page.f
 let ask;
 const box = { connect: (to) => to, disconnect() {} };
 Object.assign(globalThis, { location: new URL('http://localhost/'), localStorage: { getItem: () => null, setItem() {} }, document: page });
-Object.assign(globalThis, { BiquadFilterNode: function () { return { ...box }; }, AudioWorkletNode: function () { return { ...box, port: {} }; } });
+Object.assign(globalThis, { BiquadFilterNode: function () { return { ...box }; }, AudioWorkletNode: function () { return { ...box, port: { postMessage() {} } }; } });
 Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'iPhone CriOS/159.0 Mobile Safari', vendor: 'Apple Computer, Inc.', mediaDevices: { getUserMedia: (o) => ask(o) } } });
 const { Mic, Talk } = await import('./talk.js');
 
@@ -88,6 +88,24 @@ test('an iPhone whose microphone gives nothing gets the others that it has, each
   assert.deepEqual([!!mic.node, told.length, notes.length], [true, 3, 4]);
   mic.tracks[0].onended(); // the headset has gone: from here on it may be any of them again
   assert.equal(mic.tried, null);
+});
+test('a microphone that was closed says nothing more: its silence would stand between the pieces of what the next one hears', async () => {
+  const taps = [], sources = [], heard = [], { t, mic } = set(), { AudioWorkletNode } = globalThis;
+  t.g.touch = true;
+  t.g.sound.ctx.createMediaStreamSource = () => (sources.push({ ...box, disconnect() { this.off = true; } }), sources.at(-1));
+  globalThis.AudioWorkletNode = function () { return taps.push({ ...box, port: { told: [], postMessage(m) { this.told.push(m); } } }), taps.at(-1); };
+  ask = async () => { const s = stream(); return Object.assign(s.t, { getSettings: () => ({ deviceId: 'phone' }) }), s; };
+  navigator.mediaDevices.enumerateDevices = async () => [{ kind: 'audioinput', deviceId: 'phone' }];
+  const says = (n, level) => taps[n].port.onmessage?.({ data: { pcm: new Int16Array(1600), level } });
+  await t.asks('ok');
+  mic.air = ({ level }) => heard.push(level);
+  says(0, 0.5);
+  assert.equal(await t.another(), true); // the phone has taken it away
+  says(0, 0), says(1, 0.4), says(0, 0), says(1, 0.3);
+  assert.deepEqual([heard, sources.map((s) => !!s.off), taps.map((n) => n.port.told)], [[0.5, 0.4, 0.3], [true, false], [['over'], []]]);
+  assert.equal(await t.another(), true, 'this one worked, so it may be opened anew when the phone takes it away again');
+  assert.equal(await t.another(), false, 'and one that never gave anything only once');
+  globalThis.AudioWorkletNode = AudioWorkletNode;
 });
 test('on a computer nobody opens another microphone than the one that was switched off', async () => {
   const { t, mic } = set();
