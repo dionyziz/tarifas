@@ -430,7 +430,7 @@ export const TOOLS: Record<string, Tool> = {
         const [id, o] = Array.isArray(s) ? [s[0], { ...s[1], notes: own(s[1].notes) }] : [s.id, { ...s, ...(only && { rides: quiet(s.rides) }), notes: own(s.notes) }];
         let one: object = o, size = JSON.stringify(o).length;
         if (size > LONG) { // one that alone is too much
-          one = { ...o, ...('rides' in o && { rides: quiet(o.rides) }), notes: o.notes.slice(0, 200), cut: `only 200 of ${o.notes.length} notes, and rides without what was said: read_story has that` };
+          one = { ...o, ...('rides' in o && { rides: quiet(o.rides) }), notes: [...o.notes.slice(0, 1), ...o.notes.slice(-199)], cut: `only the first and the last 199 of ${o.notes.length} notes, and rides without what was said: read_story has that` };
           size = JSON.stringify(one).length;
         }
         if (list.length && size > left) {

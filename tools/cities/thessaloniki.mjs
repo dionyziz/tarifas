@@ -308,5 +308,13 @@ export default {
   passable: true,
   /** Εγνατία at Παναγίας Δεξιάς: OpenStreetMap has lights for people on the side street, and none on the avenue; drivers say that there are none. */
   unlit: [[1004, 96.8]],
+  /** All the big streets had their green together there and stood in each other's way: tools/swaps.mjs. Of 270 junctions tried in the traffic model these eight get much better:
+      together 45 % more cars get through, and waits of over a minute fall by 63 %. */
+  swaps: [
+    [1882, 1969, 'Κωνσταντίνου Καραμανλή'], [1898, 2026, 'Κωνσταντίνου Καραμανλή'], [1859, 1463, 'Κωνσταντίνου Καραμανλή'], [1511, 1571, 'Αλεξάνδρου Παπαναστασίου'],
+    [225, -894, 'Καραολή και Δημητρίου των Κυπρίων'], [-325, -1266, 'Αγίου Δημητρίου'], [-293, -1244, 'Αγίου Δημητρίου'], [698, 5514, 'Χηλής'],
+    [-1804, -3172, 'Δενδροποτάμου'], [-1778, -3186, 'Δενδροποτάμου'],
+    [2871, 3866, 'Νικάνορος'], [2867, 3845, 'Νικάνορος'],
+  ],
   landmarks: LANDMARKS,
 };

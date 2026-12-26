@@ -116,7 +116,7 @@ function charilaou(S, own) {
     F.fins(0.4, F.L - 0.4, Math.round(F.L / 6), 0.45, 0, 0.8, 0, h - 3.2, CONCRETE);
     if (i === 0) F.slope(0, F.L, -D * 0.8, 1, h + 5, h + 5.6, h + 5.6, 0xd6d9da), F.fins(1, F.L - 1, 9, 0.3, -1.4, -1, h, h + 5.4, 0xb9bcbc);
   });
-  masts(S, [[2362, 3530], [2478, 3494], [2518, 3664], [2396, 3706]], c, 36);
+  masts(S, [[2363.5, 3533.5], [2469.5, 3498.5], [2518, 3664], [2396, 3706]], c, 36); // inside the streets round it
 }
 
 // ---------------------------------------------------------------- the airport, the big shops
@@ -124,7 +124,8 @@ function charilaou(S, own) {
 function airport(S, own) {
   const [first, side, link, second, wide, ...roofs] = own.map((b) => b.rings[0]), INLAND = [0.86, 0.5], WHITISH = 0xf2f1ec;
   const hall = (r, h) => (S.prism(r, 0, h - 0.8, 0x3d4d56, { pat: [GLASS, 1.8, 3.4], lit: 0.8, roof: 0xb9bcbc }), S.prism(grow(r, 0.3), 3.6, 4.3, 0xe4e2db, { roof: 0xb9bcbc }), S.prism(grow(r, 1.4), h - 1, h + 0.2, WHITISH, { roof: 0xc9cbca }));
-  const facing = (r) => S.around(r).filter((F) => F.L > 9).reduce((m, F) => (F.n[0] * INLAND[0] + F.n[1] * INLAND[1] > m.n[0] * INLAND[0] + m.n[1] * INLAND[1] ? F : m)), posts = (F, n, v) => F.columns(range(2, F.L - 2, n), -v, 0.32, 0, 11.1, WHITISH);
+  const facing = (r) => S.around(r).filter((F) => F.L > 9).reduce((m, F) => (F.n[0] * INLAND[0] + F.n[1] * INLAND[1] > m.n[0] * INLAND[0] + m.n[1] * INLAND[1] ? F : m)), LANE = [2996.4, 11990.2]; // where a lane goes through between the posts
+  const posts = (F, n, v) => F.columns(range(2, F.L - 2, n).filter((u) => far(F.at(u, -v), LANE) > 5), -v, 0.32, 0, 11.1, WHITISH);
   S.flood = 0.5;
   hall(first, 11.2), hall(side, 11.1), hall(link, 11.15), hall(second, 16);
   gabledGlass(S, rect(wide));

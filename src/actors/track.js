@@ -1,13 +1,14 @@
 // Something the city tells us about, some times a second: drawn a moment late, on its way between two places we know.
 const SPARE = 60; // milliseconds later than the latest place usually gets here
 const LATEST = 600;
+const STEP = 100, WIDEST = 200; // from one place to the next, usually, and how much more than that we wait for
 const BLIND = 500; // how long it rolls on without news
 const LONG = 12; // places. A page that nobody looks at draws nothing, but goes on hearing
 
 export const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** How late to draw what has just got here. t: when it was true, by the city's clock. */
-export const delay = (clock, t) => Math.min(LATEST, clock.now - t + SPARE);
+/** How late to draw what has just got here. t: when it was true, by the city's clock. last: the same of the news before. When the city takes longer over its steps, the next place comes later as well, and to wait for it is better than to guess where everybody goes until then. */
+export const delay = (clock, t, last = t) => Math.min(LATEST, clock.now - t + SPARE + Math.max(0, Math.min(WIDEST, t - last - STEP)));
 /** The delay follows the connection, a little at a time: it is time itself that runs slower or faster meanwhile. */
 export const easing = (lag, late, dt) => lag + Math.max(-dt * 80, Math.min(dt * 160, late - lag));
 

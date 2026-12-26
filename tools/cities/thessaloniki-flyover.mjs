@@ -63,7 +63,8 @@ function stretch(S, A, y) {
     /** A pier on its foot: oval, with a head as wide as what lies on it. done: is there a deck on it? Else the iron of the next pour stands out of it. */
     pier(k, v, wide, done, thick = 1.15) {
       const c = flat(k, 0, v), g = S.H(...c) - S.y, top = y(k) - DEEP - S.y, oval = Array.from({ length: 14 }, (_, i) => { const t = (i / 14) * 2 * Math.PI; return flat(k, thick * Math.cos(t), v + wide * 0.23 * Math.sin(t)); });
-      S.prism(quad(k, -2.2, 2.2, v - wide * 0.28, v + wide * 0.28), g - 1.5, g + 0.35, RAW, { flood: 0.03 }), S.prism(oval, g, top - 1.2, RAW, { flood: 0.03, pat: [SLABS, 40, 3] });
+      if (k) S.prism(quad(k, -2.2, 2.2, v - wide * 0.28, v + wide * 0.28), g - 1.5, g + 0.35, RAW, { flood: 0.03 }); // the foot of the first one would lie on the way up to the ring road
+      S.prism(oval, g, top - 1.2, RAW, { flood: 0.03, pat: [SLABS, 40, 3] });
       S.skin([-1.05, 1.05].map((u) => [[-0.25, -1.9], [0.25, -1.9], [0.44, -0.55], [0.44, 0], [-0.44, 0], [-0.44, -0.55]].map(([e, h]) => { const [x, z] = flat(k, u, v + e * wide); return [x, top + h, z]; })), RAW, { flood: 0.03, whole: true });
       if (!done) for (const e of range(-0.38, 0.38, 6)) for (const u of [-0.8, 0.8]) S.prism(circle(...flat(k, u, v + e * wide), 0.05, 3), top, top + 1.5 + 0.5 * Math.abs(Math.sin(k * 7 + e * 31)), RUST, { flood: 0.03 });
     },
@@ -106,7 +107,7 @@ export function north(S) {
     S.skin([-1.2, 1.2].map((u) => [[v - 1.3, -3], [v + 1.3, -3], [11.2, -1.1], [11.2, 0], [-11.2, 0], [-11.2, -1.1]].map(([e, h]) => { const [x, z] = T.flat(k * 2, u, e); return [x, top + h, z]; })), RAW, { flood: 0.03, whole: true });
     S.block(T.quad(k * 2, -1.8, 1.8, v - 1.2, v + 1.2));
   }
-  const c = T.flat(last, 16, -16);
+  const c = T.flat(last, 16, -23); // between the ring road and Ιπποδρομίου
   S.settle([c]), crane(S, c, 36, 38, 3.6, YELLOW), (S.up = 0);
 }
 /** Its foundations, as the outline that a famous building has. */
