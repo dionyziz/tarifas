@@ -9,3 +9,11 @@ export const at = (t: number, how: Intl.DateTimeFormatOptions) => new Date(t).to
 export const CLOCK = { hour: '2-digit', minute: '2-digit', hour12: false } as const, DAY = { weekday: 'short', day: 'numeric', month: 'numeric' } as const;
 /** Of the pages that can go back further. */
 export const pick = (asked: unknown, of: readonly number[], or: number) => (of.includes(+(asked as string)) ? +(asked as string) : or);
+/** So many seconds, in the two largest of days, hours and minutes that it has. */
+export function long(seconds: number): string {
+  const m = Math.max(1, Math.round(seconds / 60)), h = Math.floor(m / 60), d = Math.floor(h / 24), hours = (n: number) => (n === 1 ? '1 ώρα' : `${n} ώρες`);
+  if (d) return `${d === 1 ? '1 μέρα' : `${d} μέρες`}${h % 24 ? ` και ${hours(h % 24)}` : ''}`;
+  return h ? `${hours(h)}${m % 60 ? ` και ${m % 60}΄` : ''}` : m === 1 ? '1 λεπτό' : `${m} λεπτά`;
+}
+/** How long ago, from so many milliseconds. */
+export const ago = (ms: number) => (ms < 60_000 ? 'λίγα δευτερόλεπτα' : long(ms / 1000));

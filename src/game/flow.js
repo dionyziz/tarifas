@@ -93,6 +93,7 @@ const HELD = 3; // seconds that somebody who stands in one junction leaves the n
 const ENOUGH = 20; // seconds, and up to ten more, until somebody who cannot get into a street has had enough of it and takes another
 const RED = 30; // seconds: nobody stands at a light for longer, unless its green did not do them any good
 const DRAW = 10; // so much counts a lane with an alcohol test in it, whatever its street: about as much as five hundred metres of an avenue
+const MEEK = 30; // seconds that they wait in a small street for a gap in the traffic of an avenue, before somebody there lets them in
 const PATIENCE = 25; // seconds that they stay behind a cab which does not move on in the queue of an alcohol test
 const CALL = 25, OFTEN = 8; // from how many metres behind they hear a horn, and within how many seconds three honks make them go
 
@@ -823,12 +824,13 @@ export class Flow {
     if (!this.mine(T.from.e, T.from.dir)) return (c.no = 'border'), false; // whoever looks after that junction takes it over in a moment
     // whoever has waited long enough goes next, or a steady stream would keep them there for ever. Where one has to cross two junctions at once, being next at the first will do if one has waited longer than whoever is next at the second, and whoever stands in one already has to get out
     const first = box.first;
-    if (!chain) (c.since ??= this.time), (c.queued = (c.queued || 0) + this.dt) > 9 && (next ||= 1);
+    const small = !chain && this.small(N, T.from), patience = small ? MEEK : 9;
+    if (!chain) (c.since ??= this.time), (c.queued = (c.queued || 0) + this.dt) > patience && (next ||= 1);
     if (first && first.c !== c && next < 2 && !(next && c.since < first.c.since) && this.time - first.t < TURN && this.clash(T, first.T)) return (c.no = 'turn'), false;
-    if (!chain && c.queued > 9) {
+    if (!chain && c.queued > patience) {
       if (first?.c === c && this.time - first.t < TURN) {
         first.t = this.time;
-        if (this.time - first.from > (c.no === 'exit' ? 10 : 20)) (box.first = null), (c.queued = 5); // did not work out: let somebody else try
+        if (this.time - first.from > (c.no === 'exit' ? 10 : 20)) (box.first = null), (c.queued = patience - 4); // did not work out: let somebody else try
       } else box.first = { c, T, t: this.time, from: this.time };
     } else if (chain && next === 1) box.first = { c, T, t: this.time, from: this.time }; // its turn there as well
     // nobody waits for ever because somebody is stuck in there, but whoever is only just setting off is not stuck
@@ -858,17 +860,21 @@ export class Flow {
     if (sure) for (let i = from, s = 0; i < c.route.length && s < clear + 60; s += c.route[i].len, i++) { const { sig } = c.route[i]; if (sig && s + sig.s > clear + c.len + 1.5) { wall = Math.min(wall, s + sig.s); break; } } // as in `beyond`
     let space = wall - clear - c.len - 1.5;
     if (space < 60) for (let k = 0; k < m; k += 2) if (rears[k] < wall) space -= rears[k + 1];
-    if (space < 0) return (c.no = 'exit'), false;
+    if (space < 0 && !(next < 2 && this.over(N, T))) return (c.no = 'exit'), false; // an avenue queues past a small street as if it were not there
     // give way: side street to avenue, left turn to oncoming
-    if (c.queued < 14 && !T.merge) {
-      const mine = T.from.e.cls, eta = Math.max(dist, 0) / Math.max(c.v, 3);
+    if (c.queued < patience + 5 && !T.merge) {
+      const mine = T.from.e.cls, eta = Math.max(dist, 0) / Math.max(c.v, 3), far = small ? 75 : 45, gap = small ? eta + Math.sqrt(T.len + c.len) + 1 : eta + 3; // onto an avenue: until it is over there, from a standstill
       for (const o of this.around(N.x, N.z)) {
-        const L = o.route[o.i], P = L.lane && o.route[o.i + 1];
-        if (!P || P.node !== node || o === c || box.has(o) || !this.clash(T, P)) continue;
+        if (o === c || box.has(o)) continue;
+        // an avenue is cut into pieces by every small street: whoever comes along it may be a few of them away
+        let i = o.i, od = -o.s - o.len / 2;
+        while (small && i < o.route.length - 2 && od < far && !(o.route[i].lane && o.route[i + 1].node === node) && !(o.route[i].sig && this.state(o.route[i]) === 2)) od += o.route[i++].len;
+        const L = o.route[i], P = L.lane && o.route[i + 1];
+        if (!P || P.node !== node || !this.clash(T, P)) continue;
         if (L.sig && this.state(L) === 2) continue;
         const prior = L.e.cls < mine || (L.e.cls === mine && T.ang < -0.5 && Math.abs(P.ang) < 0.5);
-        const od = L.len - o.s - o.len / 2;
-        if (prior && o.v > 1.5 && od < 45 && od / o.v < eta + 3) return (c.no = 'yield'), false;
+        od += L.len;
+        if (prior && o.v > 1.5 && od < far && od / o.v < gap) return (c.no = 'yield'), false;
       }
       for (const cab of this.cabs) {
         if (apart(cab, c)) continue;
@@ -885,6 +891,17 @@ export class Flow {
     c.since = undefined;
     (c.boxes ??= []).push([node, T]);
     return true;
+  }
+  /** Does this lane come out of a small street into an avenue, without lights? Then the avenue does not stop for it. */
+  small(N, L) {
+    if (L.sig || L.e.cls < 3) return false;
+    N.top ??= N.all.reduce((m, e) => Math.min(m, e.cls), 9);
+    return N.top <= 2 && L.e.cls - N.top >= 2;
+  }
+  /** Is this the way straight on along an avenue, past small streets only? */
+  over(N, T) {
+    N.top ??= N.all.reduce((m, e) => Math.min(m, e.cls), 9);
+    return N.top <= 2 && !T.from.sig && T.from.e.cls === N.top && T.to.e.cls === N.top && Math.abs(T.ang) < 0.5 && N.all.every((e) => e.cls === N.top || e.cls - N.top >= 2);
   }
   /** How much longer than c a street between two junctions has to be for it to wait in there. Where four of them make a ring, all four are hardly ever free at the same time:
       after a while it goes in where it just fits, and in the end anywhere, as people do. Otherwise all the others would stand behind it until the evening. */

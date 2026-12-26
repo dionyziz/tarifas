@@ -34,6 +34,10 @@ test('only whom the web has signed it for speaks as the base, and everybody hear
     assert.deepEqual([await ear.heard(), await desk.heard()], [[{ t: 'busy' }], []]);
     desk.say({ t: 'over' });
     assert.deepEqual([await ear.heard(), await desk.heard()], [[{ t: 'air', licence: null }], [{ t: 'air', licence: null }]]);
+    const eye = await page('eye', 'watch'); // the panel's page of what was said: it is told all that is, and is nobody who listens
+    await eye.heard(), desk.say(talk(stamp(DESK))), desk.ws.send(Buffer.from([4]));
+    assert.deepEqual([await desk.heard(), await eye.heard()], [[air, { t: 'mine', ears: 1 }], [air, [SOUND, 4]]]);
+    desk.say({ t: 'over' }), eye.ws.close(), await ear.heard(), await desk.heard();
     desk.say(talk(stamp(DESK))), await desk.heard(), desk.ws.close(); // the page is closed in the middle of a word
     assert.deepEqual(await ear.heard(), [air, { t: 'air', licence: null }]);
   } finally {

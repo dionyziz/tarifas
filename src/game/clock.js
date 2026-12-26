@@ -7,10 +7,12 @@ export const hourAt = (ms) => (ms / HOUR + FIRST) % 24;
 export const dayAt = (ms) => Math.floor((ms / HOUR + FIRST) / 24);
 export const momentOf = (day, hour) => (day * 24 + hour - FIRST) * HOUR;
 
-/** Clouds and rain. Two slow waves, of 17 and of 7.3 minutes, that never meet the same way twice: it rains about a seventh of the time, a few minutes at a stretch. */
+const ROUND = 1020, WAVE = 437; // seconds: 17 and 7.3 minutes
+
+/** Clouds and rain. Two slow waves that never meet the same way twice. Once in every round of the slower one the clouds are thick enough for a shower of up to three minutes. Only every other time it comes, the rest just drift by: it rains a fourteenth of the time. */
 export function skyAt(ms) {
-  const t = (ms / 1000) * 2 * Math.PI, w = Math.sin(t / 1020) + 0.7 * Math.sin(t / 437 + 1);
-  return w > 1.05 ? { cover: 1, rain: Math.min(1, 0.35 + (w - 1.05)) } : { cover: Math.min(0.7, Math.max(0.05, 0.32 + w * 0.42)), rain: 0 };
+  const s = ms / 1000, t = s * 2 * Math.PI, w = Math.sin(t / ROUND) + 0.7 * Math.sin(t / WAVE + 1);
+  return w > 1.05 && Math.floor(s / ROUND) % 2 ? { cover: 1, rain: Math.min(1, 0.35 + (w - 1.05)) } : { cover: Math.min(0.7, Math.max(0.05, 0.32 + w * 0.42)), rain: 0 };
 }
 
 /** How thick the air is, 1 as over Athens. Where a city has `airs` (LOOK.airs) it is another one every day: whether one sees the mountains is then the first thing to look for in the morning. */
