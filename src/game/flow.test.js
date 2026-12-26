@@ -108,6 +108,27 @@ test('round a full square somebody gives up and turns off, and who has waited fo
     assert.ok(long.size <= most, `${name}: ${long.size} have waited for three minutes`);
   }
 });
+test('an avenue does not stop for whoever comes out of a small street', { timeout: 120_000 }, () => {
+  let all = 0, small = 0, late = 0;
+  const held = new Set();
+  for (const [x, z] of [[2830, -2006], [26, -3638]]) { // Λασκαρίδου into Κηφισίας, Αμοργού into Πατησίων
+    const N = nav.nodes.findIndex((N) => N?.deg > 2 && Math.hypot(N.x - x, N.z - z) < 3), here = new Map();
+    assert.ok(N >= 0, 'that crossroads is somewhere else now');
+    stand(x, z, 14.5, 260, (flow, k) => {
+      for (const c of flow.cars) {
+        const L = c.route[c.i], at = L.lane && c.route[c.i + 1]?.node === N && L;
+        if (at) here.set(c, { avenue: L.e.cls < 3, t: (here.get(c)?.t || 0) + (c.v < 1.5 ? 0.1 : 0) });
+        else if (here.has(c)) {
+          const { avenue, t } = here.get(c);
+          here.delete(c), avenue ? all++ : (small++, t > 60 && late++);
+        }
+        if (at && L.e.cls < 3 && c.v < 0.7 && L.len - c.s < 14 && c.why.startsWith('junction')) held.add(c);
+      }
+    });
+  }
+  assert.ok(all > 60 && held.size < all * 0.12, `${held.size} of ${all} have stopped there`);
+  assert.ok(small > 8 && late < small * 0.3, `${late} of ${small} in the small streets have waited for more than a minute`);
+});
 test('it flows at the busiest hour, where the queues are longest', { timeout: 240_000 }, () => {
   for (const [name, x, z] of [['Σύνταγμα', 66, 6], ['Πανεπιστημίου', -114, -483], ['Αλεξάνδρας', 1160, -1387], ['Περσεφόνης', -1838, -127]]) {
     let v = 0, n = 0, over = 0, touched = 0;

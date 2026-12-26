@@ -53,6 +53,7 @@ export function cut(g, p, halts, made = MADE) {
       has: sides.map(([a, b]) => (a ? 1 : 0) + (b ? 2 : 0)), sides: sides.flat(2).filter((v) => v !== null),
       up: list.flatMap((e, k) => (e.up ? [[k, ...e.up.map((v) => Math.round(v * 100))]] : [])),
       stops: list.flatMap((e, k) => Object.entries(e.stop || {}).map(([dir, o]) => [k, +dir, mm(o.s), o.cl, o.ph])),
+      after: list.flatMap((e, k) => Object.entries(e.after || {}).map(([dir, ph]) => [k, +dir, ph])), // of a street, at one end of it at most
       open: col((e) => bits(e, (k) => flow.open.has(k))),
       far: flow.far.map((far) => { const all = list.flatMap((e, k) => [e.i, -1 - e.i].flatMap((key, back) => (far.get(key) ? [[k, back, Math.ceil(far.get(key))]] : []))); return [toSteps(all.map((r) => r[0])), all.map((r) => r[1]), all.map((r) => r[2])]; }),
       halts: list.flatMap((e, k) => [e.i, -1 - e.i].flatMap((key, back) => (nav.halts.get(key) || []).map((h) => [k, back, dm(back ? e.len - h.s : h.s), dm(h.x), dm(h.z), (h.bus ? 1 : 0) + (h.wired ? 2 : 0)]))),

@@ -4,7 +4,7 @@ import { before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '' });
-const { db } = await import('./db'), { answers, passes, players, rides, sessions, usage } = await import('../db/schema'), { COPIES, PLAN, RATE, SERVER, machine, money, spent, total, voiced } = await import('./money');
+const { db } = await import('./db'), { answers, passes, players, rides, sessions, usage } = await import('../db/schema'), { COPIES, PLAN, RATE, SERVER, answer, kept, machine, money, spent, total, voiced } = await import('./money'), { everyCode } = await import('./codes');
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.005, `${a} is not ${b}`);
 
 before(async () => {
@@ -15,6 +15,10 @@ before(async () => {
 test('without anything written down there is nothing to say, not even what the machine costs', async () => {
   const { list, since } = await money(7);
   assert.deepEqual([list.length, since, list.every((d) => d.profit === 0 && d.server === 0 && d.voice === 0)], [7, null, true]);
+  assert.equal(await answer(), null); // and nobody has been answered
+});
+test('what is left of a price after VAT and Stripe', () => {
+  for (const [cents, left] of [[290, 1.94], [430, 3], [690, 4.97]]) near(kept(cents), left);
 });
 test('dollars from what was used', () => {
   assert.deepEqual(spent({}), { claude: 0, voice: 0 });
@@ -60,4 +64,18 @@ test('a day is what was paid, without VAT, Stripe and what was used', async () =
   const sum = total(list);
   assert.equal(sum.sold, 2);
   near(sum.profit, first.profit + second.profit + now.profit);
+});
+test('an answer costs what Claude and ElevenLabs took these days, by the answers of these days, and a code what its answers did', async () => {
+  const d = await db(), each = (await answer())!, day = (back: number) => sql`(now() at time zone 'Europe/Athens')::date - ${back}::int` as never;
+  near(each, (4 + 10 + 5.2) / RATE / 2); // of the day before yesterday and of yesterday, for the two answers above
+  await d.insert(usage).values([{ day: day(2), key: 'paid:a:turn', n: 3 }, { day: day(1), key: 'paid:c:turn', n: 1 }, { day: day(1), key: 'friend:d:turn', n: 2 }, { day: day(0), key: 'friend:d:turn', n: 1 }, { day: day(0), key: 'player:somebody:turn', n: 9 }]);
+  const all = await everyCode(), of = (id: string) => all.find((c) => c.id === id)!;
+  assert.deepEqual(['a', 'b', 'c', 'd'].map((id) => of(id).said), [3, 0, 1, 3]);
+  near(of('a').cost, 3 * each);
+  near(of('a').profit, kept(550) - 3 * each); // paid for
+  assert.deepEqual([of('b').cost, of('b').profit], [0, kept(120)]); // and never talked
+  near(of('c').profit, -each); // the money went back: only what it cost is left
+  near(of('d').profit, -3 * each); // nobody paid for it: a free one is counted day by day
+  await d.delete(answers);
+  assert.deepEqual([await answer(), (await everyCode()).find((c) => c.id === 'a')!.profit], [null, kept(550)]); // nobody knows what an answer costs: it counts as nothing
 });

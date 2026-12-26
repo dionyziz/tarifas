@@ -5,7 +5,7 @@ import { test } from 'node:test';
 globalThis.location ??= new URL('http://localhost/?q=light'); // the line asks for it at once
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); // and the rides ask whether there are fingers
 const { default: Wireless, Listener } = await import('./wireless.js');
-const { KEYS } = await import('../ui/bits.js'), { BASE } = await import('./wire.js');
+const { KEYS } = await import('../ui/bits.js'), { BASE } = await import('./wire.js'), { Queue } = await import('./adpcm.js');
 
 test('the passenger and the radio come back only when the last word on the wireless has been heard', async () => {
   const said = [], w = { on: true, mine: false, theirs: 7, speaker: { next: 10.05 }, g: { sound: { ctx: { currentTime: 10 }, wireless: (on) => said.push(on) } } }, hush = () => w.hush();
@@ -44,6 +44,23 @@ test('how a voice got through is noted: by whoever spoke, and by whoever heard h
   assert.deepEqual(notes, [['rough', { licence: 7, holes: 2, silent: 0.4, late: 600 }]]);
   used.length = 0, (w.g.sound.ctx.state = 'interrupted'), (w.theirs = 7), w.hear({ t: 'air', licence: null });
   assert.deepEqual(used, ['air unheard']); // a call came in: the phone keeps the page silent
+});
+test('how uneven somebody has been lately is known before their first word, at the wheel and on the menu', () => {
+  const waits = [], speaker = { fresh: (late) => waits.push(late) };
+  const w = { on: true, theirs: null, seat: { number: 3, started: true }, speaker, show() {}, click() {}, g: {} }, l = { on: true, theirs: null, speaker, show() {} };
+  Object.setPrototypeOf(w, Wireless.prototype), Object.setPrototypeOf(l, Listener.prototype);
+  for (const who of [w, l]) who.hear({ t: 'air', licence: 7, late: 700 }), who.hear({ t: 'air', licence: 8 });
+  assert.deepEqual(waits, [700, undefined, 700, undefined]);
+});
+test('whoever is quicker at the key is heard as whole as anybody else', () => {
+  const queue = new Queue(), did = [], w = { on: true, theirs: null, mine: false, asking: true, kept: [1], seat: { number: 3, started: true }, speaker: { queue, fresh: (late) => queue.fresh(late) }, show() {}, click: (secs) => did.push(secs), g: { hud: { toast: () => did.push('busy') }, fares: { talk: { air: (to) => did.push(to) } } } };
+  Object.setPrototypeOf(w, Wireless.prototype);
+  for (let i = 0; i < 9; i++) queue.put(0.1, 10 + i / 10); // somebody spoke, a minute ago
+  w.hear({ t: 'air', licence: 8 }), w.hear({ t: 'busy' });
+  assert.deepEqual([w.asking, w.theirs, w.kept, did], [false, 8, [], [null, 0.12, 'busy']]);
+  const { at } = queue.put(0.1, 70);
+  assert.deepEqual([+(at - 70).toFixed(2), queue.holes], [0.4, 0]);
+  assert.ok(queue.need < 0.01);
 });
 test('what nobody can hear now is not kept, to be told all at once later', () => {
   const played = [], ctx = { state: 'interrupted' }, w = { on: true, theirs: 7, speaker: { play: (p) => played.push(p) }, g: { sound: { ctx } } };

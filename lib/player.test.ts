@@ -37,3 +37,28 @@ test('the first by hours, by rides and by days, each with what they paid', async
   const again = await top(); // within the minute the count is the one from before, and what was paid is of now
   assert.deepEqual([names(again), again[1].bought, again[1].pass], [[B, A, D, C], 290, null]);
 });
+test('one player: the days they came, the last of them one by one, and what their passes cost and leave', async () => {
+  const d = await db(), { player, DAYS } = await import('./player'), { answer, kept } = await import('./money'), { sql } = await import('drizzle-orm'), F = id(6);
+  const today = new Date().toLocaleDateString('sv', { timeZone: 'Europe/Athens' }), at = (back: number, hours = 0) => new Date(Date.parse(`${today}T10:00Z`) - back * DAY + hours * HOUR), day = (back: number) => sql`(now() at time zone 'Europe/Athens')::date - ${back}::int` as never;
+  await d.insert(s.players).values([{ id: F }, { id: id(7) }]);
+  // long ago in the other city, twice the day before yesterday, and today on a phone
+  const shifts = [[20, 20, 300, 0], [21, 2, 1200, 0], [22, 2, 1800, 1], [23, 0, 600, 0]];
+  await d.insert(s.sessions).values(shifts.map(([n, back, seconds, hours]) => ({ id: id(n), playerId: F, seconds, km: 2, touch: n === 23, city: n === 20 ? 'thessaloniki' : 'athens', visit: id(500 + n), startedAt: at(back, hours), seenAt: at(back, hours + 1) })));
+  const rides: [number, string, number | null][] = [[21, 'paid', 5], [22, 'paid', null], [22, 'left', 1], [23, 'paid', 4]]; // one of them without stars, and one that got out on the way
+  await d.insert(s.rides).values(rides.map(([n, outcome, stars], i) => ({ id: id(200 + i), sessionId: id(n), playerId: F, outcome: outcome as 'paid', stars, startedAt: at(shifts.find(([m]) => m === n)![1]) })));
+  await d.insert(s.answers).values([0, 1, 2].map(() => ({ rideId: id(200), playerId: F, text: 'Κάτι', createdAt: at(0, -6) })));
+  await d.insert(s.usage).values([{ day: day(0), key: 'used:claude-in', n: 1_000_000 }, { day: day(2), key: 'paid:f1:turn', n: 100 }, { day: day(0), key: 'friend:f2:turn', n: 10 }, { day: day(0), key: 'friend:f3:turn', n: 7 }]);
+  await d.insert(s.passes).values([
+    { id: 'f1', playerId: F, cents: 290, hours: 24, createdAt: at(2), until: at(1) }, { id: 'f2', playerId: F, kind: 'gift', name: 'Κλήρωση', cents: 0, hours: 720, createdAt: at(0, -6), until: new Date(Date.now() + DAY) }, // bought one that is over, and won one
+    { id: 'f3', playerId: A, kind: 'gift', cents: 0, until: at(1) }, // of somebody else
+  ]);
+  const p = (await player(F))!, each = (await answer())!, near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
+  assert.deepEqual([p.shifts, p.seconds, p.km, p.days, p.rides, p.today, p.touch, p.stars, p.answers], [4, 3900, 8, 3, 3, 1, true, 4.5, 3]);
+  assert.deepEqual(p.cities, [{ city: 'athens', shifts: 3 }, { city: 'thessaloniki', shifts: 1 }]);
+  assert.deepEqual(p.byDay.filter((d) => d.shifts), [{ day: at(2).toISOString().slice(0, 10), seconds: 3000, shifts: 2, rides: 2 }, { day: today, seconds: 600, shifts: 1, rides: 1 }]); // the one of twenty days ago is in the days, but not among the last
+  assert.deepEqual([p.byDay.length, p.byDay.at(-1)!.day, p.bought, p.free, p.pass?.kind], [DAYS, today, 290, ['gift'], 'gift']);
+  assert.ok(each > 0);
+  assert.deepEqual(p.passes.map((c) => [c.kind, c.name, c.hours, c.cents, c.said, c.is, c.at, c.until && c.until > Date.now()]), [['gift', 'Κλήρωση', 720, 0, 10, 'good', +at(0, -6), true], ['paid', null, 24, 290, 100, 'over', +at(2), false]]); // the newest first, and only their own
+  near(p.passes[0].profit, -10 * each), near(p.passes[1].cost, 100 * each), near(p.cost, 110 * each), near(p.profit, kept(290) - 110 * each);
+  assert.deepEqual(await player(id(7)).then((p) => p && [p.shifts, p.days, p.byDay.length, p.byDay.at(-1), p.touch, p.stars, p.passes, p.profit]), [0, 0, DAYS, { day: today, seconds: 0, shifts: 0, rides: 0 }, null, null, [], 0]); // has only opened the page
+});
