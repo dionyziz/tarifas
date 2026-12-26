@@ -2,10 +2,21 @@
 // The whole map stays where it is: this, the city server, the tests and the big map in /admin read it from there, and whoever makes it need not know of any pieces.
 // The centre and the southern suburbs (public/south) are one map here. Only the houses far away are apart, those of the south in notia/: they come when a cab gets near (src/south.js).
 //   usage: [CITY_ID=thessaloniki] node tools/pieces.mjs [all: this city, and then every other one that has a map]
-import { execFileSync } from 'node:child_process';
+// A city of which nothing has changed since the last time stays as it is (tools/unchanged.mjs). To have it made all the same: rm -r .data/pieces
 import { createHash } from 'node:crypto';
 import { existsSync, globSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { done, run, unchanged, watched } from './unchanged.mjs';
+
+if (process.argv[1] === import.meta.filename && !watched) { // before anything of the game is loaded, which alone takes longer than to see that nothing has changed. Each city has a process of its own, as each loads what is said of itself
+  const root = new URL('..', import.meta.url), others = process.argv[2] === 'all' ? globSync('public/*/map/graph.json', { cwd: root }).map((f) => f.split(/[\\/]/)[1]) : [];
+  for (const id of new Set([process.env.CITY_ID || 'athens', ...others])) {
+    const env = { ...process.env, CITY_ID: id }, mark = fileURLToPath(new URL(`.data/pieces/${id}.json`, root));
+    if (unchanged(mark, env)) console.log(`${id}: the pieces are those of this map already`);
+    else await run(import.meta.filename, mark, env);
+  }
+  process.exit();
+}
 
 Object.assign(globalThis, { localStorage: { getItem: () => null, setItem() {} }, matchMedia: () => ({ matches: false }), location: new URL('http://localhost/?q=light') }); // some of what is read here thinks it is in a page
 const { Flow } = await import('../src/game/flow.js'), { LONG, square, toSteps } = await import('../src/game/pieces.js'), { Nav } = await import('../src/game/nav.js');
@@ -128,7 +139,7 @@ export function round(files, all, squares, sheet) {
   return files;
 }
 
-if (process.argv[1] === import.meta.filename) {
+if (watched && process.argv[1] === import.meta.filename) {
   const began = performance.now(), to = pathToFileURL(inPublic('pieces/')), [more, moreSouth, squares] = ['more', 'more-south', 'beyond'].map((n) => JSON.parse(own(`${n}.json`) || '[]'));
   for (const l of [...more, ...moreSouth]) for (const p of l.parts) p[8].forEach(fromSteps);
   const numbers = (b) => new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), beyond = squares.length ? numbers(own('beyond.bin')) : [], { graph, places, stops } = whole();
@@ -150,5 +161,5 @@ if (process.argv[1] === import.meta.filename) {
     sum += what.length;
   }
   console.log(`${files.size} pieces, ${Math.round(sum / 1024)} KB, in ${((performance.now() - began) / 1000).toFixed(1)} s`);
-  if (process.argv[2] === 'all') for (const f of globSync('public/*/map/graph.json', { cwd: new URL('..', import.meta.url) })) execFileSync(process.execPath, [import.meta.filename], { env: { ...process.env, CITY_ID: f.split(/[\\/]/)[1] }, stdio: 'inherit' }); // each loads what is said of its own city
+  done(fileURLToPath(to));
 }
