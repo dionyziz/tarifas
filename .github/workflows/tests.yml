@@ -43,6 +43,7 @@ jobs:
       - run: shellcheck deploy/*.sh
       - *node
       - *packages
+      - run: node tools/parts.mjs
       - run: npm run names
       - run: npm run build # with the types, and with the database from nothing to today
   # The same image that the droplet would build. It fetches this one instead (deploy/up.sh), because building takes both its processors for minutes, and whoever is loading the game then waits.
