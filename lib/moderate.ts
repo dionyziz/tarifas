@@ -157,9 +157,11 @@ export type Look = { city?: string; player?: string; text?: string; only?: (type
 const PAGE = 100, AROUND = 40; // before that moment, and as many after it
 const talk = sql`t.id, t.city, t.player_id as player, t.licence, (extract(epoch from t.at) * 1000)::float8 as at, t.secs, t.strike, t.counts, t.role, t.thanks, t.amiss`, fresh = sql`t.at > now() - make_interval(hours => ${KEEP})`;
 
+const from = ({ city, player, text = '', only, minutes }: Look) => sql`from talks t where ${fresh} and ${holds(sql`t.text`, text)} ${city ? sql`and t.city = ${city}` : sql``} ${player ? sql`and t.player_id = ${player}` : sql``} ${only ? sql`and ${THOSE[only]}` : sql``} ${minutes ? sql`and t.at > now() - make_interval(mins => ${minutes})` : sql``}`;
+
 /** What was said in the last 48 hours. The latest first, or around a moment in the order in which it was said. sooner, later: there is more on that side. of: how much there is, not known around a moment. */
-export async function transcript({ city, player, text = '', only, at, minutes, page = 0 }: Look = {}) {
-  const those = sql`from talks t where ${fresh} and ${holds(sql`t.text`, text)} ${city ? sql`and t.city = ${city}` : sql``} ${player ? sql`and t.player_id = ${player}` : sql``} ${only ? sql`and ${THOSE[only]}` : sql``} ${minutes ? sql`and t.at > now() - make_interval(mins => ${minutes})` : sql``}`, what = sql`${talk}, t.text, t.why, t.trouble`;
+export async function transcript({ at, page = 0, ...look }: Look = {}) {
+  const those = from(look), what = sql`${talk}, t.text, t.why, t.trouble`;
   if (at !== undefined) {
     const then = sql`${new Date(at).toISOString()}::timestamptz`;
     const [past, next] = await Promise.all([rows<Talk>(sql`select ${what} ${those} and t.at <= ${then} order by t.at desc, t.id limit ${AROUND + 1}`), rows<Talk>(sql`select ${what} ${those} and t.at > ${then} order by t.at, t.id desc limit ${AROUND + 1}`)]);
@@ -168,6 +170,16 @@ export async function transcript({ city, player, text = '', only, at, minutes, p
   const [list, [{ of }]] = await Promise.all([rows<Talk>(sql`select ${what} ${those} order by t.at desc, t.id limit ${PAGE} offset ${page * PAGE}`), rows<{ of: number }>(sql`select count(*)::int as of ${those}`)]);
   return { talks: list, sooner: of > (page + 1) * PAGE, later: page > 0, of };
 }
+
+export const QUARTER = 15 * 60e3;
+/** When it was said: how many lines there are in each quarter of an hour that is kept, the last one being the one that has just begun. since: when the first of them began. */
+export async function quarters(look: Look = {}) {
+  const now = Math.floor(Date.now() / QUARTER), n = (KEEP * 3600e3) / QUARTER, lines = Array<number>(n).fill(0);
+  for (const r of await rows<{ q: number; n: number }>(sql`select floor(extract(epoch from t.at) * 1000 / ${QUARTER}::int)::int as q, count(*)::int as n ${from(look)} group by 1`)) if (r.q > now - n && r.q <= now) lines[n - 1 - (now - r.q)] = r.n;
+  return { since: (now - n + 1) * QUARTER, lines };
+}
+/** How much is said in each city: lines that are kept, those of the last hour, and when somebody was last heard. */
+export const chatter = () => rows<{ city: string; lines: number; hour: number; last: number }>(sql`select t.city, count(*)::int as lines, (count(*) filter (where t.at > now() - interval '1 hour'))::int as hour, (extract(epoch from max(t.at + make_interval(secs => t.secs))) * 1000)::float8 as last from talks t where ${fresh} group by t.city`);
 
 /** One of the drivers with strikes. at: of those that count, the first one first. since: what they have said after the first one that was no strike, as far as it is still kept. */
 export type Struck = { player: string; licence: number; at: number[]; kinds: Kind[]; since: number };
