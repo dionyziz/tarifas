@@ -27,6 +27,10 @@ test('guard rails, arrows and forbidden turns belong to the streets as they are'
   assert.deepEqual(OVER, over(nav).out);
   for (const [st, at] of MARKS) assert.equal(mark(nav, st), at, 'CITY_ID=thessaloniki node tools/bans.mjs');
 });
+test('nobody waits for a light that is not there', only, async () => {
+  const { lit } = await import('../../../tools/whole.mjs'), groups = new Set(everything().stops.map((s) => s.cl));
+  assert.ok(groups.size > 300, `${groups.size}`), assert.deepEqual([...groups.difference(lit())], [], 'CITY_ID=thessaloniki node tools/relight.mjs');
+});
 test('a cab gets through every street: no house stands in one', only, async () => {
   const [{ narrow, LEAST }, { houses }, { Hash, pointInRing }] = await Promise.all(['passable', 'more', 'grid'].map((f) => import(`../../../tools/${f}.mjs`))), folder = inPublic('map/c'), hash = new Hash(25);
   for (const f of readdirSync(folder)) for (const h of houses(`${folder}/${f}`, ...f.split(/[_.]/).map(Number))) { const [x, z] = [0, 1].map((k) => h.rings[0].map((p) => p[k])); (h.box = [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)]), hash.insert(...h.box, h); }

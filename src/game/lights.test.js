@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { inSight, posts } from '../../tools/posts.mjs';
 import { X0, Z0, CHUNK } from '../../tools/geo.mjs';
-import { FOLDERS, inPublic, sheet, whole } from '../../tools/whole.mjs';
+import { FOLDERS, inPublic, lit, sheet, whole } from '../../tools/whole.mjs';
 import { Flow } from './flow.js';
 import { Nav, lightState } from './nav.js';
 
@@ -99,8 +99,13 @@ test('nobody in the centre waits for a light that is not there', { skip: !nav.no
   assert.ok(nav.stops.length > 2000);
   assert.deepEqual(without(nav, nav.stops, shown(pieces('map'))), []);
 });
+const all = whole(), city = new Nav().read(all.graph, all.places), seen = shown(new Map(FOLDERS.toReversed().flatMap(pieces))); // of two pieces for the same place the one that people see
+test('lights that nobody can see do not count, neither past the edge of the map nor down in an underpass', () => {
+  assert.deepEqual([...new Set(city.stops.map((s) => s.cl)).difference(lit())], [], 'node tools/relight.mjs, for each city');
+  assert.ok(city.stops.length > 4000 && without(city, city.stops, seen).length < 5, `${without(city, city.stops, seen)}`);
+});
 test('where a light has its green with others now, its posts say so', () => {
-  const { graph, places } = whole(), city = new Nav().read(graph, places), where = new Set(city.stops.filter((s) => s.swapped).map((s) => s.cl)), moved = city.stops.filter((s) => where.has(s.cl)); // and those of the others there still say what they did
+  const where = new Set(city.stops.filter((s) => s.swapped).map((s) => s.cl)), moved = city.stops.filter((s) => where.has(s.cl)); // and those of the others there still say what they did
   assert.ok(moved.length, 'see untangle in nav.js');
-  assert.deepEqual(without(city, moved, shown(new Map(FOLDERS.toReversed().flatMap(pieces)))), [], 'node tools/relight.mjs, for each city'); // of two pieces for the same place the one that people see
+  assert.deepEqual(without(city, moved, seen), [], 'node tools/relight.mjs, for each city');
 });

@@ -361,7 +361,7 @@ export function paintWay(g, W, H, lines) {
     const y = 5 + row * k, right = dir === 'r', x = right ? W - 36 : 36, s = right ? 1 : -1;
     g.fillStyle = '#ffffff';
     if (k) g.fillRect(5, y - 1.5, W - 10, 3);
-    g.save(), g.translate(x, y + row / 2), g.rotate(right ? Math.PI / 2 : 0), g.beginPath();
+    g.save(), g.translate(x, y + row / 2), g.rotate(right ? Math.PI / 2 : dir === 'l' ? -Math.PI / 2 : 0), g.beginPath();
     for (const [a, b] of [[0, -25], [17, -5], [6, -5], [6, 25], [-6, 25], [-6, -5], [-17, -5]]) g.lineTo(a, b);
     g.fill(), g.restore();
     g.textAlign = right ? 'right' : 'left';

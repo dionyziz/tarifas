@@ -157,6 +157,9 @@ export default {
     ['Αγ. Δημήτριος', 'Ag. Dimitrios', 23.734, 37.934], ['Ηλιούπολη', 'Ilioupoli', 23.76, 37.9315], ['Άλιμος', 'Alimos', 23.7237, 37.9105], ['Αργυρούπολη', 'Argyroupoli', 23.75, 37.904], ['Ελληνικό', 'Elliniko', 23.746, 37.893], ['Γλυφάδα', 'Glyfada', 23.753, 37.865],
     ['Πειραιάς', 'Pireas', 23.6465, 37.943], ['Νίκαια', 'Nikea', 23.646, 37.966], ['Κερατσίνι', 'Keratsini', 23.62, 37.963], ['Δραπετσώνα', 'Drapetsona', 23.625, 37.948], ['Ρέντης', 'Rentis', 23.668, 37.962],
   ],
+  /** Places that every driver has to find, and where those come from who look for them beyond the districts above: tools/avenues.mjs puts up boards where one turns off for them and the map has none. */
+  guides: [['Πειραιάς', 'Pireas', 23.6465, 37.943, 900, Infinity], ['Λιμάνι', 'Port', 23.6446, 37.9443, 100, 3000]],
+  outskirts: [[23.758, 37.988], [23.747, 37.967], [23.739, 38.002], [23.692, 38.013], [23.728, 38.013], [23.767, 37.968], [23.678, 37.987], [23.8, 38.02]],
   /** The board on Syngrou before the last way across to the other side: it goes under the avenue and round, too far for the rule there, but there is no other. */
   across: { '-2800 3248': 'Ν. Σμύρνη' },
   /** Paved places that the map leaves blank: the marble court behind the gate of the First Cemetery. */
