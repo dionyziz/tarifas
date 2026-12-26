@@ -1,8 +1,9 @@
 // The posts of the traffic lights are in the pieces of the map (public/*/c) and each knows which green it shows. When src/game/nav.js changes its mind about who has their green
 // together, this tells the posts, without making the whole map again: node tools/relight.mjs, and once more with CITY_ID=thessaloniki. `npm run map` does it by itself.
+// And it writes down in src/cities/*/dark.js where there are lights without a single post, past the edge of the map or down in an underpass: whoever drives there would stop for nothing, so they do not count.
 import fs from 'node:fs';
 import { CHUNK, X0, Z0 } from './geo.mjs';
-import { FOLDERS, inPublic, whole } from './whole.mjs';
+import { FOLDERS, inCity, inPublic, lit, whole } from './whole.mjs';
 import { Nav } from '../src/game/nav.js';
 
 const all = whole(), nav = new Nav().read(all.graph, all.places), groups = Map.groupBy(nav.stops, (s) => s.cl), turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -24,3 +25,6 @@ for (const folder of FOLDERS) for (const name of fs.readdirSync(inPublic(`${fold
   if (touched && !process.env.DRY) fs.writeFileSync(file, b);
 }
 console.log(`${seen} lights, ${changed} show another green now, ${lost} belong to nobody`);
+const there = lit(), dark = [...new Set(all.graph.nodes.map(([, , cl]) => cl))].filter((cl) => cl && !there.has(cl)).sort((a, b) => a - b);
+if (!process.env.DRY) fs.writeFileSync(inCity('dark.js'), `// Written by tools/relight.mjs: groups of lights that the map has and that nobody sees, because none of their posts is in the pieces of the map.\nexport const DARK = [${dark}];\n`);
+console.log(`${dark.length} groups without a post do not count`);

@@ -1,5 +1,6 @@
 // What one needs to drive in Thessaloniki. See ../athens/roads.js.
 import { CAUSES, MARCHES, MARKETS, WEEK } from './closed.js';
+import { DARK } from './dark.js';
 import { NARROW } from './narrow.js';
 import { STROLL } from './seafront-plan.js';
 import { DOORS, EXTRA, GUARDED, HAUNTS, PLACES, SIGHTS, SOUTHERN, TOWARDS } from './doors.js';
@@ -42,7 +43,7 @@ export default {
   /** The seafront, with the White Tower ahead. */
   start: { x: 520, z: 480, street: 'Νίκης' },
   spawns: SPAWNS,
-  lifts: [], streets: 0, narrow: NARROW,
+  lifts: [], streets: 0, narrow: NARROW, dark: DARK,
   /** Three lanes each way on Εγνατία, the outer one for the buses. */
   abreast: 3,
   beyond: STROLL, // along the water
