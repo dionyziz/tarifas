@@ -225,8 +225,10 @@ export default {
   evergreen: /^Εγνατία$/,
   /** Main streets that ran along one side of their gap, with a metre of pavement there and nine across from it: they go to the middle as the small ones do (tools/middle.mjs). Two carriageways with an island between them stay. */
   central: (name, one) => (one
-    ? /^(Ιωάννη Τσιμισκή|Βασιλίσσης Όλγας|Δελφών)$/
+    ? /^(Ιωάννη Τσιμισκή|Βασιλίσσης Όλγας|Βασιλέως Γεωργίου|Δελφών)$/
     : /^(Εγνατία|Αλεξάνδρου Παπαναστασίου|Παπάφη|Ελευθερίου Βενιζέλου|Πόντου|Ακροπόλεως|Κλαυθμώνος|Αγίας Σοφίας|Βασιλέως Γεωργίου|Πασαλίδη|Ολυμπιάδος|Στρατού|Κασσάνδρου|Περικλέους|Γεωργίου Παπανδρέου|28ης Οκτωβρίου|Καλλιθέας|Ανδρέα Παπανδρέου|Μεταμορφώσεως|Γρηγορίου Λαμπράκη|Μαρμαρά|Καυκάσου|Γρηγορίου Κολωνιάρη)$/).test(name),
+  /** Two lanes each way say the map's tags, one is what is left there: cars stand along the kerb on its whole length, on photos and by what those say who drive there. */
+  lined: /^Αλεξάνδρου Παπαναστασίου$/,
   treeless: /^(Νίκης|Μητροπολίτου Ιωσήφ|Καλαποθάκη|Πλατεία Αριστοτέλους)$/,
   /** The map has 19 kiosks in all: tools/kiosks.mjs puts more where there is room. */
   kiosks: { many: 110, apart: (x, z) => 170 + 0.07 * Math.hypot(x - 400, z + 100) },

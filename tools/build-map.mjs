@@ -308,14 +308,16 @@ for (const e of els.values()) {
     nodes = nodes.slice().reverse();
     p = p.slice().reverse();
   }
-  const lanes = parseInt(t.lanes) || 0;
+  let lanes = parseInt(t.lanes) || 0;
   let hw = cls[1];
   if (lanes) hw = Math.max((lanes * 3.15 + (cls[0] >= 3 ? 2.2 : 0.8)) / 2, cls[0] >= 5 ? 2 : 2.9);
   else if (one && cls[0] <= 2) hw = 3.6;
   if (/_link$/.test(t.highway)) hw = Math.min(hw, 3);
   if (now?.hw) ({ hw } = now);
+  const lined = lanes > 1 && cls[0] <= 2 && !!PLACE.lined?.test(spelt(t.name)); // as wide as two lanes, but cars stand along the kerb
+  if (lined) lanes = one ? 1 : 2;
   ways.push({
-    nodes, pts: p, cls: cls[0], speed: parseInt(t.maxspeed) || cls[2], hw, one, lanes,
+    nodes, pts: p, cls: cls[0], speed: parseInt(t.maxspeed) || cls[2], hw, one, lanes, lined,
     name: spelt(t.name), en: PLACE.latin ? PLACE.latin(spelt(t.name), (t['name:en'] || t.int_name || '').trim()) : (t['name:en'] || t.int_name || '').trim(),
     tags: t,
     priv: /^(private|no)$/.test(t.access || t.motor_vehicle || ''), wire: t.trolley_wire === 'yes' ? 1 : 0, bus: t.oneway === '-1' ? 0 : busLanes(t),
@@ -351,7 +353,7 @@ for (const w of ways) {
     for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
     if (len > 0.3) {
       const a = nodeId(w.nodes[start], pts[0]), b = nodeId(w.nodes[i], pts[pts.length - 1]);
-      const ed = { i: edges.length, a, b, pts, len, cls: w.cls, name: ni, one: w.one, lanes: w.lanes, hw: w.hw, speed: w.speed, priv: w.priv, wire: w.wire, bus: w.bus, tags: w.tags };
+      const ed = { i: edges.length, a, b, pts, len, cls: w.cls, name: ni, one: w.one, lanes: w.lanes, hw: w.hw, speed: w.speed, priv: w.priv, wire: w.wire, bus: w.bus, lined: w.lined, tags: w.tags };
       edges.push(ed);
       gNodes[a].e.push(ed);
       gNodes[b].e.push(ed);
@@ -402,6 +404,7 @@ function fit(e, trees = false) {
   if (PLACE.fast?.(e.tags || {})) (e.fast = true), (e.walk = 0.6);
   // Narrow one-way streets have cars left along the right-hand side, nearly everywhere: metres they take.
   e.park = e.one && !(e.lanes > 1) && !e.priv && e.cls >= 3 && e.cls <= 5 && e.hw >= 2.5 && e.hw < 3.1 && e.len > 18 && G.rnd(dieOf(names[e.name][0], e.name, e.i), 71) < 0.8 ? 1.9 : 0;
+  if (e.lined && e.one && e.hw >= 3 && e.len > 18) e.park = 2;
 }
 for (const e of edges) fit(e);
 
