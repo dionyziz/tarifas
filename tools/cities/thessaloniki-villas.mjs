@@ -3,7 +3,7 @@
 import { ARCHED, ARCHES, GLASS, GLASSY, MARBLE, NEO, ROUGH, SHOP, SLABS, WHITE, circle, grow, palace, portico, range, rect } from '../site.mjs';
 import { balcony, crown, flag } from '../centre.mjs';
 import { across, dome, facing, light, out } from '../more.mjs';
-import { arch, corner, dice, gabled, lerp, mid, ring, row, uv } from './shapes.mjs';
+import { arch, behind, corner, dice, gabled, lerp, mid, ring, row, uv } from './shapes.mjs';
 
 const IRON = 0x33363a, SLATE = 0x6d7276, LEAD = 0x8d9298, BRICK = 0xb4705a, STONE = 0xcdbb98, WOOD = 0x5a3e2b;
 const box4 = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -209,11 +209,12 @@ const bezesteni = (S, [b]) => {
   for (const G of S.faces(q)) { const n = Math.round(G.L / 4.2), p = G.L / n; for (let k = 0; k < n; k++) light(G, p * (k + 0.5), 2.4, 0.3, 3.3, { v: 0.1, frame: 0xe0cfae, lit: 0.9, shop: true, bars: [1.2, 3] }), light(G, p * (k + 0.5), 1, 5.6, 7.4, { v: 0.1, frame: 0xe0cfae }); G.box(0, G.L, 0, 1.2, 3.8, 4, 0x7a2e2a); }
 };
 const alatza = (S, [b]) => {
-  const R = b.rings[0];
-  domes(S, R, 9.4, [[756, -753, 5.7, 9.4, 2.4], [765, -741, 5.7, 9.4, 2.4], [745, -746, 2.6, 6.6, 0.8], [768, -757, 2.4, 6.6, 0.8]], { wall: 0xbfa07c, windows: 5 });
-  const F = S.face([740, -750], [766, -764], mid(R)); // the porch: five arches under five small domes
-  const n = 5, w = F.L / n; for (let k = 0; k < n; k++) { arch(F, w * (k + 0.5), w / 2 - 0.35, 3.4, 3.9, 3.4, 6.6, 0xd8c3a0, { n: 8 }), dome(S, circle(...F.at(w * (k + 0.5), 2), 2.1, 8), 6.6, 0.6, 1.5, { wall: 0xbfa07c, tiles: 0xa5644a, side: 1.6, cross: 0, round: 14 }); }
-  F.columns(range(0.3, F.L - 0.3, n + 1), 3.65, 0.3, 0, 3.5, MARBLE, 10), F.box(0, F.L, 0, 3.9, 6.2, 6.6, 0xd8c3a0);
+  const R = b.rings[0], ends = [[740, -750], [766, -764]].map((p) => corner(R, p)), DEEP = 4.6;
+  // its outline has the porch in it: the walls begin behind that
+  domes(S, behind(R, ends, DEEP), 9.4, [[758.7, -746.3, 5.7, 9.4, 2.4], [764.6, -736, 5.7, 9.4, 2.4], [748, -743.9, 2.6, 9.4, 0.8], [766.4, -754.1, 2.4, 9.4, 0.8]], { wall: 0xbfa07c, windows: 5 });
+  const F = S.face(R[ends[0]], R[ends[1]], mid(R)); // the porch: five arches under five small domes
+  const n = 5, w = F.L / n; for (let k = 0; k < n; k++) { arch(F, w * (k + 0.5), w / 2 - 0.35, -0.5, 0, 3.4, 6.6, 0xd8c3a0, { n: 8 }), dome(S, circle(...F.at(w * (k + 0.5), -DEEP / 2), 2.1, 8), 6.6, 0.6, 1.5, { wall: 0xbfa07c, tiles: 0xa5644a, side: 1.6, cross: 0, round: 14 }); }
+  F.columns(range(0.3, F.L - 0.3, n + 1), -0.3, 0.3, 0, 3.5, MARBLE, 10), F.box(0, F.L, -DEEP, 0, 6.2, 6.6, 0xd8c3a0);
 };
 const hamza = (S, [b]) => {
   const [R, ...holes] = b.rings, wall = 0xb99a7a, pat = [ROUGH, 0.55, 0.26];
@@ -226,7 +227,12 @@ function bank(S, [b]) {
   const R = b.rings[0], c = mid(R);
   S.flood = 0.55;
   palace(S, R, { h: 19, floors: 4, wall: 0xeee6d2, trim: MARBLE, bay: 3.7, cornice: 1.1, ground: 1, attic: 3 });
-  for (const [a, e] of [[[-214, -307], [-187, -288]], [[-245, -261], [-219, -243]]]) { const E = S.face(R[corner(R, a)], R[corner(R, e)], c), v = Math.max(...R.map((p) => uv(E, p)[1])), F = S.face(E.at(0, v), E.at(E.L, v), c), m = F.L / 2; F.box(m - 8, m + 8, 0, 2.6, 0, 1.4, MARBLE), F.columns(range(m - 6.6, m + 6.6, 6), 1.8, 0.55, 1.4, 14.2, MARBLE, 14), F.box(m - 7.8, m + 7.8, -0.5, 2.7, 14.2, 15.8, MARBLE), F.steps(m - 8, m + 8, 2.6, 7, MARBLE, 0.2), F.sign('ΤΡΑΠΕΖΑ ΤΗΣ ΕΛΛΑΔΟΣ', m, 2.75, 15, 0.8, 0x5a4a34, { serif: true }), light(F, m, 2.6, 1.5, 6, { frame: MARBLE, door: true, glass: WOOD }); }
+  // [the ends of the wall, how much of the porch there is room for: Μητροπόλεως runs right behind the block]
+  for (const [a, e, deep] of [[[-214, -307], [-187, -288], 1], [[-245, -261], [-219, -243], 0]]) {
+    const E = S.face(R[corner(R, a)], R[corner(R, e)], c), v = Math.max(...R.map((p) => uv(E, p)[1])), F = S.face(E.at(0, v), E.at(E.L, v), c), m = F.L / 2, out = deep ? 2.6 : 1.6;
+    F.box(m - 8, m + 8, 0, out, 0, 1.4, MARBLE), F.columns(range(m - 6.6, m + 6.6, 6), out - 0.8, 0.55, 1.4, 14.2, MARBLE, 14), F.box(m - 7.8, m + 7.8, -0.5, out + 0.1, 14.2, 15.8, MARBLE), F.sign('ΤΡΑΠΕΖΑ ΤΗΣ ΕΛΛΑΔΟΣ', m, out + 0.15, 15, 0.8, 0x5a4a34, { serif: true }), light(F, m, 2.6, 1.5, 6, { frame: MARBLE, door: true, glass: WOOD });
+    if (deep) F.steps(m - 8, m + 8, out, 7, MARBLE, 0.2);
+  }
 }
 export const VILLAS = [
   ['Casa Bianca', ['w195271899'], casaBianca, 700],

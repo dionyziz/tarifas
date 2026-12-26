@@ -7,9 +7,9 @@ import { FOLDERS, inPublic, lit, sheet, whole } from '../../tools/whole.mjs';
 import { Flow } from './flow.js';
 import { Nav, lightState } from './nav.js';
 
-/** Streets from a few lines: nodes [x, z, group of lights], edges [from, to, class, one-way, half width]. */
-const town = (nodes, edges) => new Nav().read({
-  names: [['', '']], boundary: [],
+/** Streets from a few lines: nodes [x, z, group of lights], edges [from, to, class, one-way, half width], swap: see nav.js. */
+const town = (nodes, edges, swap) => new Nav().read({
+  names: [['', '']], boundary: [], swap,
   nodes: nodes.map(([x, z, cl]) => (cl ? [x * 10, z * 10, cl, 0] : [x * 10, z * 10])),
   edges: edges.map(([a, b, cls = 3, one = 0, hw = 4]) => [a, b, cls, 0, one, hw * 10, 50, 1, 0, [nodes[a], nodes[b]].flatMap(([x, z]) => [x * 10, z * 10]), 15, 0, 0]),
 });
@@ -29,6 +29,15 @@ test('two streets that cross each other take turns, though they point the same w
   for (let t = 0; t < 46; t++) assert.ok(nav.signal(over.e, 1, t) === 2 || nav.signal(turns.e, 1, t) === 2, 'both open'), assert.ok(nav.signal(over.e, 1, t) !== 0 || nav.signal(west, -1, t) !== 2, 'and nobody on foot walks into those who come across');
   // where people go over a road with cars both ways, both have to have red at the same time
   assert.deepEqual(town([[0, 0, 1], [-100, 0], [100, 0], [0, -100]], [[1, 0], [2, 0], [0, 3, 3, 1]]).stops.map((s) => s.ph), [0, 0]);
+});
+test('by hand one of two streets side by side gets the other green, and people on foot mind it too', () => {
+  // two avenues come from the east and go on into the same one, which has cars towards them: nobody can tell their lights apart, so nothing happens by itself
+  const nodes = [[0, 0, 1], [100, -12], [100, 12], [-100, 0], [0, 100]], edges = [[1, 0, 1], [2, 0, 1], [0, 3, 1], [4, 0]], nav = town(nodes, edges);
+  assert.deepEqual(nav.stops.map((s) => s.ph), [0, 0, 0, 1]);
+  const other = town(nodes, edges, [[1, 1]]), [north, south, west] = other.edges, all = Array.from({ length: 46 }, (_, t) => t);
+  assert.deepEqual([north, south].map((e) => e.stop[1].ph), [0, 1]);
+  assert.ok(all.every((t) => other.signal(north, 1, t) === 2 || other.signal(south, 1, t) === 2), 'they take turns');
+  assert.ok(all.some((t) => nav.walk(nav.edges[2], -1, t)) && all.every((t) => !other.walk(west, -1, t) || other.signal(south, 1, t) === 2), 'nobody walks into those who come across');
 });
 test('an avenue with a strip down the middle: nobody waits in between', () => {
   const nav = town([[0, -7, 1], [0, 7, 1], [-100, -7], [100, -7], [-100, 7], [100, 7], [0, -90], [0, 90]], [[3, 0, 1, 1], [0, 2, 1, 1], [4, 1, 1, 1], [1, 5, 1, 1], [6, 0], [0, 1], [1, 7]]);

@@ -168,7 +168,13 @@ function courts(S, [b]) {
   const [R, ...holes] = b.rings, white = 0xe4ddce;
   S.flood = 0.35;
   modern(S, R, { h: 21, floors: 5, wall: white, bay: 3.4, base: 1.4, holes });
-  for (const F of S.around(R)) { if (F.L < 60) continue; F.fins(2, F.L - 2, Math.round(F.L / 3.4), 0.5, 0, 0.7, 1.4, 20.6, white), F.box(0, F.L, -0.1, 1.1, 20.6, 21.6, white); const m = F.L / 2; F.box(m - 14, m + 14, 0, 5.4, 9.2, 10.2, white), F.columns(range(m - 13, m + 13, 8), 4.8, 0.42, 0.9, 9.2, white, 10), F.box(m - 14.5, m + 14.5, 0, 6.6, 0, 0.9, 0xcfc8b8), F.box(m - 12, m + 12, 0, 0.8, 1, 8.8, GLASSY, { pat: [GLASS, 2, 3.8], lit: 0.8 }); }
+  for (const F of S.around(R)) {
+    if (F.L < 60) continue;
+    const m = F.L / 2, lane = Math.hypot(F.at(m, 0)[0] + 676, F.at(m, 0)[1] + 713) < 12, out = lane ? 1.3 : 5.4; // Φράγκων runs five metres in front of that wall: a roof over the door is all there is room for
+    F.fins(2, F.L - 2, Math.round(F.L / 3.4), 0.5, 0, 0.7, 1.4, 20.6, white), F.box(0, F.L, -0.1, 1.1, 20.6, 21.6, white);
+    F.box(m - 14, m + 14, 0, out, 9.2, 10.2, white), F.box(m - 14.5, m + 14.5, 0, lane ? 1.4 : 6.6, 0, lane ? 0.3 : 0.9, 0xcfc8b8), F.box(m - 12, m + 12, 0, 0.8, 1, 8.8, GLASSY, { pat: [GLASS, 2, 3.8], lit: 0.8 });
+    if (!lane) F.columns(range(m - 13, m + 13, 8), 4.8, 0.42, 0.9, 9.2, white, 10);
+  }
 }
 /** The Government House, 1891, Vitaliano Poselli; its fourth floor is of 1955: pale yellow, a porch with columns, a gable. */
 function diikitirio(S, [b]) {
