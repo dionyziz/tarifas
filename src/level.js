@@ -13,6 +13,8 @@ export const LEVELS = {
   // walls: houses faced with brick, mosaic and the like, which are six photographs more (world/photo.js)
   // sea: in how many places the water looks for what it mirrors (world/sea.js)
   // contact: steps of the finest shadows. round: polished things mirror the houses round them. beams: steps of sunlight through the air
+  // For a strong card, and hardly more work for the processor, which is what most of those wait for. keen: so many times as far away the better models of cars, people and trees stand. full: a trial of it needs nearly all the pixels, or the level below is the finer one
+  ultra: { squares: 2, sea: 20, walls: 1, fine: 1, blur: 1, contact: 16, round: 1, beams: 24, mirror: [1280, 387], keen: 1.8, full: 0.95, pixelRatio: 1.5, pixels: 3.3e6, sharp: 8.3e6, msaa: 4, shadow: 4096, radius: 900, further: 1300, skyline: 2200, detail: 430, traffic: 90, cars: 170, people: 100 },
   high: { squares: 2, sea: 12, walls: 1, fine: 0.8, blur: 1, contact: 8, round: 1, beams: 12, pixelRatio: 1.5, pixels: 3.3e6, sharp: 8.3e6, msaa: 4, shadow: 2048, radius: 900, further: 1300, skyline: 2200, detail: 330, traffic: 90, cars: 170, people: 60 },
   medium: { squares: 3, sea: 10, fine: 0.82, blur: 1, contact: 6, round: 1, beams: 8, pixelRatio: 1.0, sharp: 3.3e6, msaa: 4, shadow: 2048, radius: 700, further: 1000, skyline: 2200, detail: 250, traffic: 70, cars: 130, people: 44 },
   low: { squares: 5, sea: 6, mirror: [512, 155], pixelRatio: 0.8, sharp: 2.1e6, msaa: 2, shadow: 1024, radius: 520, detail: 180, traffic: 46, cars: 84, people: 26, near: 32, close: 46, skyline: 1500, tile: 512 },
@@ -22,9 +24,9 @@ export const LEVELS = {
   // and twice: whatever it takes to drive at all
   least: { squares: 5, mirror: [256, 77], pixelRatio: 0.75, most: 0.35e6, screen: 0.7e6, msaa: 0, shadow: 512, radius: 240, detail: 80, traffic: 16, cars: 24, people: 6, near: 16, close: 20, skyline: 500, slow: 40, tile: 256, sheet: 512 },
 };
-export const BELOW = { high: 'medium', medium: 'low', low: 'light', phone: 'light', light: 'least' };
+export const BELOW = { ultra: 'high', high: 'medium', medium: 'low', low: 'light', phone: 'light', light: 'least' };
 /** And back up, for computers alone. A phone that shows 60 a second for a moment gets hot, and one that runs out of memory says nothing before it closes the page: of 172 phones on 25 Dec 2026 none had time to spare. */
-const ABOVE = { least: 'light', light: 'low', low: 'medium', medium: 'high' };
+const ABOVE = { least: 'light', light: 'low', low: 'medium', medium: 'high', high: 'ultra' };
 const STORE = 'tarifas-level', DAY = 86400e3, KEEP = 14 * DAY;
 
 /** What this machine could take the last time, for two weeks. climbed: it got there from below, and stays longer than that. trial: and has not shown yet that it can. waits: for so many days it does not try again, from `at` on. lost: it was too much for the card itself, and is not tried again. */
@@ -54,10 +56,12 @@ function card() {
   gl.getExtension('WEBGL_lose_context')?.loseContext();
   return name;
 }
-/** Graphics built into the processor, or ten years old. On the full picture they gave 3 to 10 pictures a second. The newest from Intel gave 25 to 30, and get the middle one. */
+/** Graphics built into the processor, or ten years old. On the full picture they gave 3 to 10 pictures a second. The newest from Intel and AMD gave 25 to 30, and get the middle one. AMD's own cards of old are
+    «R9 200 Series», and what it builds in is «R7 Graphics», «(TM) Graphics», «Vega 8» or a number with an M: until 26 Dec 2026 the two were mixed up. */
 export function byCard(name) {
-  if (/Intel.*(HD|UHD|Iris)|Radeon(\(TM\))? (Graphics|R[4-9]\b|Vega)|SwiftShader|llvmpipe|Basic Render/i.test(name)) return 'low';
-  return /Intel(?!.*\bArc.* [AB]\d{3}\b)/i.test(name) ? 'medium' : 'high';
+  if (/Intel.*(HD|UHD|Iris)|Radeon( ?\(TM\)|T)? (Graphics|Vega|R\d (Graphics|M\d)|(610|740)M)|SwiftShader|llvmpipe|Basic Render/i.test(name)) return 'low';
+  if (/Intel(?!.*\bArc.* [AB]\d{3}\b)|Radeon( ?\(TM\)|T)? \d{3}M|GeForce (GT |MX)/i.test(name)) return 'medium';
+  return /RTX (20[678]0|30[6-9]0|40\d0|50\d0)|GTX 1080|Radeon RX (5[67]00|6[6-9]\d0|7[6-9]00|90\d0)|Apple M\d+ (Pro|Max|Ultra)/i.test(name) ? 'ultra' : 'high';
 }
 /** The chips of cheaper and older Android phones. On 24 Dec 2026 an Adreno 618 gave 7 pictures a second, a Mali-G68 17, and a Mali-G615 MC2 no more than that with less to draw. */
 export const byChip = (name) => (/Adreno \(TM\) ([1-5]\d\d|6[0-3]\d|64[2-4]|702)\b|Mali-(T\d|G[35]\d\b|G68\b|G7[12]\b|G76 MC4|G61[05] MC[1-4]\b)|PowerVR/i.test(name) ? 'light' : 'phone');
@@ -83,11 +87,37 @@ function first() {
   if (HANDHELD) return /Android/.test(navigator.userAgent) ? byChip(card()) : 'phone';
   return byCard(card());
 }
-const usual = LEVELS[asked] ? asked : known.level || first();
+/** What one can choose from here, the best first (ui/graphics.js). The levels below these are for machines that cannot do otherwise. */
+export const CHOICES = HANDHELD ? ['phone', 'light', 'least'] : ['ultra', 'high', 'medium', 'low'];
+const CHOSEN = 'tarifas-graphics';
+/** The level that somebody has chosen on this machine, which then stays whatever comes, or null: it is found by itself. */
+export let chosen = (() => {
+  try {
+    return CHOICES.find((l) => l === localStorage.getItem(CHOSEN)) ?? null;
+  } catch {
+    return null;
+  }
+})();
+/** For the next time the page opens. False if nothing can be kept here. */
+export function choose(level) {
+  try {
+    if (level) localStorage.setItem(CHOSEN, level);
+    else localStorage.removeItem(CHOSEN);
+  } catch {
+    return false;
+  }
+  chosen = level;
+  return true;
+}
+const usual = LEVELS[asked] ? asked : chosen || known.level || first();
 export const LEVEL = asked ? usual : after(usual, killed);
-if (LEVEL !== usual) keep(LEVEL);
-/** Whether this level is only tried: one that turns out to be too much is left at once, see picture/pace.js. */
-export const TRIAL = !asked && !!known.trial;
+if (LEVEL !== usual) keep(LEVEL), choose(null); // it would be closed again and again
+/** Whether this level is only tried, because it had time to spare on the one below, or for the name of its card: one that turns out to be too much is left at once, see picture/pace.js. */
+export const TRIAL = !asked && !chosen && (!!known.trial || (LEVEL === 'ultra' && known.level !== LEVEL));
+/** What the level was decided by, unless it is `chosen`: for ui/tech.js. */
+export const WHY = LEVEL !== usual ? 'fell' : LEVELS[asked] ? 'asked' : known.level ? 'known' : 'guess';
+/** Whether this page is already what it would be if nothing had been chosen. */
+export const found = () => known.level === LEVEL;
 
 /** Phones get smaller pictures: a third of the download and a quarter of the memory. */
 export const LIGHT = LEVEL === 'light' || LEVEL === 'least';
@@ -146,6 +176,8 @@ export function half(name) {
     return want === null ? Math.random() < 0.5 : want !== '0';
   }
 }
+/** So many times as far away as usual one still gets the better models of cars, people and trees. */
+export const KEEN = LEVELS[LEVEL].keen || 1;
 /** Whose card chokes on triangles before it does on pixels: the same shapes with fewer of them. */
 export const LEAN = SMALL || LEVEL === 'low';
 
@@ -174,16 +206,17 @@ export function restart(why = 'card', going = false) {
   location.reload();
 }
 
-/** From the next time the page opens, one level less: that one, or false if there is none. lost: because the graphics are gone, and not because it was slow.
+/** From the next time the page opens, one level less: that one, or false if there is none. lost: because the graphics are gone, and not because it was slow. Then a level that somebody has chosen goes as well, or they would never get back into the game.
     One that had climbed to this level stays away from it for a day, and after the next time for two, then four, or it would be up and down for ever. */
 export function lower(lost = known.lost) {
-  const level = BELOW[LEVEL], waits = known.climbed ? Math.min(14, 2 * known.waits || 1) : 0;
+  const level = BELOW[LEVEL], waits = TRIAL || known.climbed ? Math.min(14, 2 * known.waits || 1) : 0;
+  if (level && lost && !asked) choose(null);
   return !!level && !asked && keep(level, { waits, ...(lost && { lost }) });
 }
 /** It has time to spare: one level more from the next time on, to see whether it can. False if that is not to be tried. */
 export function higher() {
   const level = ABOVE[LEVEL], { lost, waits = 0, at } = known;
-  return !!level && !asked && !HANDHELD && !lost && !(Date.now() - at < waits * DAY) && keep(level, { waits, climbed: true, trial: true });
+  return !!level && !asked && !chosen && !HANDHELD && !lost && !(Date.now() - at < waits * DAY) && keep(level, { waits, climbed: true, trial: true });
 }
 /** And it can. */
 export const settle = () => !asked && keep(LEVEL, { waits: known.waits, climbed: true });

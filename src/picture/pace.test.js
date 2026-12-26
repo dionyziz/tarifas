@@ -3,28 +3,30 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Pace, even, rhythm } from './pace.js';
 
-const HIGH = { sharp: 8.3e6 }, PLAIN = {}; // the second asks for no more pixels than it has, as a phone's levels
+const HIGH = { sharp: 8.3e6 }, PHONE = { slow: 34 }, PLAIN = {}; // the last asks for no more pixels than it has, as a phone's levels
 /** What the card needs for one picture: a part that is always the same, the street's own pixels, and what is done to every pixel of the whole. */
 const card = (always, street, all) => (scale) => always + street * scale ** 0.8 + all * scale * scale;
 const dice = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-/** beat: ms between two pictures that the screen can show. page: ms that the page needs for one. shake: how wrong the times are that it is told. hot: how many times slower a card gets that is given no rest. fuller: the same for everybody, in the course of the first minute. jumpy: how much more or less it is from one second to the next, as streets go by. built: ms more for the page in one of eight moments of three seconds, as when houses are built. Gives the last minute of three. */
-function drive({ q = HIGH, scale = 1, most = 1.333, beat, page = 4, needs, shake = 0, hot = 1, fuller = 1, jumpy = 1, built = 0, seed = 1, tried, drives }) {
-  const kept = [], said = [], pace = new Pace(q, scale, { rescale: () => (extra = 60), keep: (k) => kept.push(k), lower: () => (said.push('lower'), (lowered = true)), thin: () => thinned++, higher: () => said.push('higher'), settle: () => said.push('settle') }, tried), rnd = dice(seed), street = dice(seed + 99), site = dice(seed + 7), done = [0, 0], log = [];
-  let t = 0, free = 0, ready = 0, then = 0, extra = 0, lowered = false, thinned = 0, heat = 0, turn = 0, much = 1, next = 0, more = 0;
+/** beat: ms between two pictures that the screen can show. page: ms that the page needs for one. shake: how wrong the times are that it is told. hot: how many times slower a card gets that is given no rest. fuller: the same for everybody, in the course of the first minute. jumpy: how much more or less it is from one second to the next, as streets go by, and uneven: the same for the page. built: ms more for the page in one of eight moments of three seconds, as when houses are built. dots: what the card says of itself, if it does. held: somebody has chosen the level. Gives the last minute of three. */
+function drive({ q = HIGH, scale = 1, most = 1.333, beat, page = 4, needs, shake = 0, hot = 1, fuller = 1, jumpy = 1, uneven = 1, built = 0, dots = () => 0, held, seed = 1, tried, drives }) {
+  let own = page;
+  const kept = [], said = [], pace = new Pace(q, scale, { rescale: () => (extra = 60), keep: (k) => kept.push(k), lower: () => (said.push('lower'), (lowered = true)), thin: () => thinned++, higher: () => said.push('higher'), settle: () => said.push('settle'), warn: () => said.push('warn') }, tried), rnd = dice(seed), quarter = dice(seed + 7), street = dice(seed + 99), site = dice(seed + 8), done = [0, 0], log = [];
+  let t = 0, free = 0, ready = 0, then = 0, extra = 0, lowered = false, thinned = 0, heat = 0, turn = 0, much = 1, busy = 1, next = 0, more = 0;
   pace.upTo(most);
+  if (held) pace.hold(true);
   while (t < 18e4) {
     // the page is ready for the next one, and the card is not more than two behind
     t = Math.ceil(Math.max(t + beat / 2, free, done[0]) / beat - 1e-6) * beat;
     const now = t + (rnd() + rnd() - 1) * shake;
     if (!pace.due(now)) { free = t + 0.1; continue; }
-    if (then) pace.adapt(now - then, page + more, drives), log.push({ t, ms: now - then, scale: pace.scale });
+    if (then) pace.adapt(now - then, (own += (page * busy + more - own) * 0.05), drives, dots(pace.scale) * much), log.push({ t, ms: now - then, scale: pace.scale });
     then = now;
     if (t > next) (next = t + 3000), (more = site() < 0.125 ? built : 0);
-    const p = (page + more) * (0.9 + 0.2 * rnd()) + extra;
+    const p = (page * busy + more) * (0.9 + 0.2 * rnd()) + extra;
     extra = 0;
     free = t + p;
-    if (t > turn) (turn = t + 1000), (much = jumpy ** (street() * 2 - 1));
+    if (t > turn) (turn = t + 1000), (much = jumpy ** (street() * 2 - 1)), Math.floor(t / 6000) !== Math.floor((t - 1000) / 6000) && (busy = uneven ** (quarter() * 2 - 1));
     const from = Math.max(t + p * 0.4, ready), work = much * needs(pace.scale) * (0.95 + 0.1 * rnd()) * (1 + (fuller - 1) * Math.min(1, t / 6e4)) * (1 + (hot - 1) * Math.min(1, Math.max(0, heat * 4 - 2.4)));
     heat += (work / (from + work - ready) - heat) * (1 - Math.exp((ready - from - work) / 2e4)); // the share of the last twenty seconds or so in which it had work
     ready = from + work;
@@ -78,6 +80,35 @@ test('where the page is what takes long, or the screen shows only 30 a second, n
   }
 });
 
+test('a strong card behind a slow processor keeps its pixels, however the streets are, and one that is behind itself does not', () => {
+  // as on 26 Dec 2026: an RTX 3050 at 0.81 with 13 of 15 ms our own, a GTX 1660 Ti with 19 of 20
+  for (const page of [14, 17, 20]) for (const seed of [1, 2, 3, 4, 5]) {
+    const how = { beat: 16.67, most: 1, page, uneven: 1.35, needs: card(2, 1.5, 2), seed }, r = drive({ ...how, dots: (k) => 1.2 * k * k });
+    between(r.sharp, 0.98, 1, `share of the time with all its pixels, page ${page}, streets ${seed}`);
+    assert.ok(r.kept.every((k) => k > 0.99));
+    between(drive({ ...how, dots: (k) => 1.2 * k * k, scale: 0.67 }).scale, 0.99, 1, 'and gets back those that it has given up on an earlier visit');
+  }
+  const slow = { beat: 16.67, most: 1, page: 24, needs: card(10, 12, 18) };
+  between(drive({ ...slow, dots: (k) => 9 * k * k }).scale, 0.66, 0.81, 'our own code seems to take most of it, but only because it waits for the card');
+});
+
+test('a level that somebody has chosen is drawn with all that belongs to it, and they hear of it once when that is far too slow', () => {
+  const how = { q: { least: 0.4 }, most: 1, beat: 16.67, needs: card(30, 40, 40), scale: 0.6, held: true }, r = drive(how);
+  between(r.scale, 1, 1, 'scale');
+  assert.deepEqual([r.thinned, r.lowered, r.kept.length, [...new Set(r.said)]], [0, false, 0, ['warn']]);
+  const fine = drive({ beat: 16.67, needs: card(3, 2, 3), held: true });
+  between(fine.scale, 1.33, 1.34, 'and with more if there is time'), assert.deepEqual(fine.said, []);
+  assert.equal(drive({ q: PHONE, most: 1, beat: 16.67, needs: card(5, 5, 5), hot: 2.2, held: true }).every, 2, 'a phone still gets its rest');
+});
+
+test('the highest level stays only where it costs nothing', () => {
+  const q = { sharp: 8.3e6, full: 0.95 }, tried = true;
+  assert.ok(drive({ q, tried, most: 1, beat: 16.67, needs: card(3, 3, 3) }).said.includes('settle'));
+  assert.deepEqual(drive({ q, tried, most: 1, beat: 16.67, needs: card(8, 8, 8) }).said, ['lower'], 'it needs fewer pixels for it');
+  assert.ok(drive({ q, tried, most: 1, beat: 6.94, page: 7, needs: card(3, 2, 2) }).said.includes('settle'), 'our own code takes every second picture away, at any level');
+  assert.deepEqual(drive({ q, tried, most: 1.3, beat: 6.94, page: 3, needs: card(4, 3, 3) }).said, ['lower'], 'here it is the card');
+});
+
 test('where the streets fill up while it gives up pixels, it does not take them all back', () => {
   for (const q of [PLAIN, { slow: 34 }]) {
     const r = drive({ q, most: 1, beat: 16.67, needs: card(14, 10, 14), fuller: 2.2 });
@@ -117,7 +148,6 @@ test('how often the screen takes a picture is read off the times between two', (
   assert.deepEqual([16.67, 11.1, 10, 8.33, 6.94, 6.06, 4.17].map(even), [1, 1, 1, 2, 2, 3, 4]);
 });
 
-const PHONE = { slow: 34 };
 test('a phone that gets hot is held to an even 30, and so it does not get as slow as one that goes on', () => {
   const r = drive({ q: PHONE, most: 1, beat: 16.67, needs: card(8, 3, 2), hot: 2.5 });
   assert.equal(r.every, 2), between(r.fps, 29, 31, 'fps'), between(r.late, 0, 0.05, 'late'), between(r.scale, 0.99, 1, 'scale'), assert.equal(r.thinned, 0);

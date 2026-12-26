@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { angle } from './angle.js';
 import { U } from './world/materials.js';
-import { higher, lower, PLATES, settle, SMALL, TRIAL } from './level.js';
+import { chosen, higher, lower, PLATES, settle, SMALL, TRIAL } from './level.js';
 import { Pace } from './picture/pace.js';
+import { Timer } from './picture/timer.js';
 import { NEW } from './look.js';
 import { ambient } from './world/ambient.js';
 import { roads } from './world/roads.js';
@@ -397,6 +398,7 @@ const VP = new THREE.Matrix4();
 /** How finely the street was drawn when it last ran smoothly here; a first visit starts a little below full and climbs. */
 const SCALE = 'tarifas-scale';
 function keptScale() {
+  if (chosen) return 1; // all that belongs to the level
   try {
     const k = +localStorage.getItem(SCALE);
     if (k >= 0.5 && k <= 2) return TRIAL ? Math.min(k, 1) : k; // the level before had fewer to begin with
@@ -468,7 +470,9 @@ export class View {
       const to = change();
       if (to) this.onLevel?.(to, why);
     };
-    this.pace = new Pace(q, keptScale(), { rescale: () => this.resize(), keep: keepScale, lower: level('slow', () => lower()), higher: level('spare', higher), settle: level('fits', settle), thin: () => this.thin() }, TRIAL);
+    this.pace = new Pace(q, keptScale(), { rescale: () => this.resize(), keep: keepScale, lower: level('slow', () => lower()), higher: level('spare', higher), settle: level('fits', settle), thin: () => this.thin(), warn: () => this.onSlow?.() }, TRIAL);
+    if (chosen) this.pace.hold(true);
+    this.timer = SMALL ? null : new Timer(gl); // phones have enough to do
     this.resize();
   }
 
@@ -498,7 +502,7 @@ export class View {
     // the more it is enlarged, the less, or edges break into dashes; edges put together from many pictures hold
     this.sharpen.material.uniforms.k.value = this.rebuild ? 1 : THREE.MathUtils.clamp(1.15 - 0.4 * out / pr, 0.35, 0.7);
     // Above what the level says the street itself has no more pixels than there: it is put together finer. Down to the last of them, as the canvas is counted, or it is enlarged for nothing.
-    const W = Math.floor(w * pr + 1e-6), H = Math.floor(h * pr + 1e-6), fine = (this.fine = this.q.fine ? Math.min(0.96, this.q.fine / scale ** (sharp ? 1 : 0.6)) : 1), w2 = Math.round(W * fine), h2 = Math.round(H * fine);
+    const W = Math.floor(w * pr + 1e-6), H = Math.floor(h * pr + 1e-6), fine = (this.fine = this.q.fine ? Math.min(Math.max(0.96, this.q.fine), this.q.fine / scale ** (sharp ? 1 : 0.6)) : 1), w2 = Math.round(W * fine), h2 = Math.round(H * fine);
     this.targets(W, H, w2, h2, scale > 1.2 ? Math.min(2, this.q.msaa) : this.q.msaa); // finer pixels, half as many samples in each: about as many in all
     for (const cam of [this.camera, this.cabinCamera]) {
       if (!cam) continue;
@@ -549,19 +553,23 @@ export class View {
   }
   /** ms: since the last one, page: how many of them our own code takes, drives: they are at the wheel. */
   adapt(ms, page, drives) {
+    if (this.timer) (this.timer.on = true), this.timer.read();
     if (document.hidden) this.pace.forget();
-    else this.pace.adapt(ms, page, drives);
+    else this.pace.adapt(ms, page, drives, this.timer?.ms.dots);
   }
 
   /** whole: false leaves out all that is worked out on the finished picture (warm.js): what there is to draw has been drawn once, and that is enough there. */
   render(dt, hooks, whole = true) {
     const r = this.renderer;
     this.frame++;
+    const timer = whole && !this.film && this.timer?.on && this.timer;
+    if (timer) timer.from('all');
     hooks.before?.(this.camera, this.rearCam);
     if (NEW) roads.draw(r, this.camera.position.x, this.camera.position.z);
     // the mirror, the wider rings of shadow and the cabin's own take turns, so that every picture costs about the same
     // spare: for a machine that cannot follow, half as often, and never two of them in the same picture
-    const turn = this.frame % 6, first = this.frame < 7, spare = this.spare;
+    // a mirror as large as that of the highest level is seen to move in jerks, and gets every second picture instead of every third
+    const turn = this.frame % 6, first = this.frame < 7, spare = this.spare, often = this.q.keen && !spare;
     this.csm.lights.forEach((l, i) => {
       l.shadow.autoUpdate = false;
       l.shadow.needsUpdate = first || (i === 0 ? !spare || turn % 2 === 0 : i === 1 ? turn % (spare ? 6 : 3) === 1 : turn === 5);
@@ -571,7 +579,7 @@ export class View {
       this.cabinSun.shadow.autoUpdate = false;
       this.cabinSun.shadow.needsUpdate = first || turn % (spare ? 6 : 3) === (spare ? 5 : 2);
     }
-    const mirror = this.cabin && (spare ? turn === 3 : turn % 3 === 0), side = this.round && (first || turn === 2 || (turn === 4 && !spare));
+    const mirror = this.cabin && (spare ? turn === 3 : turn % (often ? 2 : 3) === 0), side = this.round && (first || (often ? turn === 1 || turn === 3 : turn === 2 || (turn === 4 && !spare)));
     if (mirror || side) {
       // other eyes than the driver's: no new shadows, and nothing to look up in the last picture
       const auto = r.shadowMap.autoUpdate, keep = U.prevColor.value, reach = U.reach.value;
@@ -614,6 +622,7 @@ export class View {
       U.turn.value = 0;
       return this.compose.cabin(r, this.current);
     }
+    if (timer) timer.from('dots');
     this.motion?.render(r, this.current, this.camera, still);
     this.rebuild?.still(this.camera);
     this.send();
@@ -624,6 +633,7 @@ export class View {
     if (this.blur) street = this.blur.render(r, street, this.motion.out, dt, grain);
     U.prevVP.value.copy(still);
     this.eyes?.look(r, this.current, this.camera, dt, this.sky.hour);
+    if (timer) timer.to('dots');
     this.send();
     this.compose.render(r, street, this.whole);
     this.glow.render(r, this.whole);
@@ -633,5 +643,6 @@ export class View {
     if (!this.exact) show(this.enlarge, this.flat, this.big);
     this.sharpen.material.uniforms.film.value.y = this.frame % 1024;
     show(this.sharpen, this.exact ? this.flat : this.big, null);
+    if (timer) timer.to('all');
   }
 }

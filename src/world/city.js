@@ -11,7 +11,7 @@ import { LampLight } from './lamplight.js';
 import { Lod, Sight, STRIDE } from './lod.js';
 import { Runs } from './runs.js';
 import { NEW } from '../look.js';
-import { LEAN, LIGHT, SMALL } from '../level.js';
+import { KEEN, LEAN, LIGHT, SMALL } from '../level.js';
 import { parkedPaint } from '../actors/vehicles.js';
 import { COP } from './grounds.js';
 import { ambient } from './ambient.js';
@@ -74,14 +74,14 @@ export class City {
     this.bracket = bracketGeometry();
     this.signal = signalGeometry(LOOK.bent);
     this.scooter = distantScooter();
-    const close = this.q.close || 62;
+    const close = this.q.close || 62 * KEEN;
     this.treeLods = this.trees.map((t) => new Lod(scene, [[t.near, close, 420]], this.m.leaves[t.leaf], {}, this.m.leafShades[t.leaf]));
     U.crown.value.set(0, 0, close * 0.4, close - STRIDE - 0.5); // whoever changes models has the form from afar already, and nobody sees it
     // one in three is an Italian one, but not on weak cards: they would have to draw twice
-    const near = this.q.near || 42, kinds = LEAN ? [['CITY']] : [['CITY', (n) => n % 3], ['ROUND', (n) => n % 3 === 0]];
+    const near = this.q.near || 42 * KEEN, kinds = LEAN ? [['CITY']] : [['CITY', (n) => n % 3], ['ROUND', (n) => n % 3 === 0]];
     this.scooterLod = new Lod(scene, [false, true].flatMap((lite) => kinds.map(([kind, fits]) => [scooterGeometry({ kind, lite }), lite ? near * 2.2 : near + 6, lite ? 260 : 160, fits])), this.m.gloss, { color: 3 });
     this.tombs = [0, 1, 2, 3].map((k) => tombGeometry(k, true));
-    this.tombLods = [0, 1].map((k) => new Lod(scene, [[tombGeometry(k), (this.q.near || 42) + 6, 260]], this.m.stone));
+    this.tombLods = [0, 1].map((k) => new Lod(scene, [[tombGeometry(k), near + 6, 260]], this.m.stone));
     this.wood = new Lod(scene, [], this.m.bark);
     this.lods = [...this.treeLods, this.wood, this.scooterLod, ...this.tombLods];
     this.eyes = new Sight(this.lods); // which of all these are in the picture

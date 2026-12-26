@@ -11,7 +11,7 @@ import { Market, marketModels } from './market.js';
 import { March, marchModels } from './march.js';
 import { NOTICE, sheet } from './paper.js';
 
-const FACES = { high: 40, medium: 28, low: 14, phone: 12, light: 6, least: 4 }; // how many people have one: the rest are the simpler ones that are otherwise far away
+const FACES = { ultra: 50, high: 40, medium: 28, low: 14, phone: 12, light: 6, least: 4 }; // how many people have one: the rest are the simpler ones that are otherwise far away
 const AHEAD = 0.8; // seconds: that far in front of a moving cab people get out of its way
 
 /** A light barrier across the street, with the reason on it. */
