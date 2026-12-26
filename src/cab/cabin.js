@@ -119,21 +119,22 @@ export class Cabin {
     this.hideRear = []; // glass and mirrors: not drawn in the mirror's own picture
 
     const T = { hide: yield* hide(), weave: yield* weave(), felt: yield* felt() };
-    const std = (o, tx) => textured(new THREE.MeshStandardMaterial(o), { tex: T.hide, ...tx });
+    const std = (o, tx) => textured(new THREE.MeshStandardMaterial(o), { tex: T.hide, joins: true, ...tx });
     const phys = (o, tx) => textured(new THREE.MeshPhysicalMaterial({ clearcoat: BARE, ...o }), { tex: T.felt, size: 0.03, amount: 0, ...tx });
+    const smooth = (o) => std(o, { tex: T.felt, amount: 0, smudge: 0 }); // no grain: a small part that costs no call of its own
     const M = (this.mat = {
       dash: std({ color: 0x2b2a29, roughness: 0.7 }, { size: 0.045, amount: 0.34, dust: 0.03 }),
       lower: std({ color: 0x4b4842, roughness: 0.7 }, { size: 0.045, amount: 0.3 }),
       plastic: std({ color: 0x242527, roughness: 0.5 }, { tex: T.felt, size: 0.02, amount: 0.1 }),
       rubber: std({ color: 0x141414, roughness: 0.85 }, { tex: T.felt, size: 0.03, amount: 0.12 }),
-      void: sheer({ color: 0x050505, roughness: 1 }),
+      void: smooth({ color: 0x050505, roughness: 1 }),
       gloss: phys({ color: 0x08090a, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.05 }, { smudge: 0.18 }),
       satin: std({ color: 0x9a9da0, roughness: 0.34, metalness: 0.92 }, { tex: T.felt, size: 0.012, amount: 0.05, smudge: 0.1 }),
       chrome: phys({ color: 0xd4d7da, roughness: 0.12, metalness: 1 }, { smudge: 0.08 }),
       wood: phys({ color: 0x43301f, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 }, { smudge: 0, figure: 1 }),
       leather: std({ color: 0x232222, roughness: 0.56 }, { size: 0.034, amount: 0.42, smudge: 0.4 }),
-      pillar: std({ color: 0x9c988f, roughness: 0.95 }, { tex: T.felt, size: 0.03, amount: 0.3 }),
-      roof: std({ color: 0xaea89d, roughness: 1 }, { tex: T.felt, size: 0.03, amount: 0.34 }),
+      pillar: std({ color: 0x9c988f, roughness: 0.95 }, { tex: T.felt, size: 0.03, amount: 0.3, joins: false }), // these two follow the light, see refreshEnv
+      roof: std({ color: 0xaea89d, roughness: 1 }, { tex: T.felt, size: 0.03, amount: 0.34, joins: false }),
       carpet: std({ color: 0x201f1e, roughness: 1 }, { tex: T.felt, size: 0.06, amount: 0.9 }),
       cloth: std({ color: 0x5a564f, roughness: 0.96 }, { tex: T.weave, size: 0.075, amount: 0.5 }),
       seat: std({ color: 0x403f3e, roughness: 0.96 }, { tex: T.weave, size: 0.075, amount: 0.5 }),
@@ -493,7 +494,7 @@ export class Cabin {
     add(rbox(0.05, 0.03, 0.03, 0.006), M.plastic, 0, -0.042, -0.004, box);
     this.meterMat = stuff({ color: 0x060404, roughness: 0.1, clearcoat: 1, emissive: 0xffffff, emissiveMap: this.meter.t, emissiveIntensity: 1.35 });
     add(panel(0.134, 0.046, 0.004), this.meterMat, -0.0145, 0.003, 0.0232, box).castShadow = false;
-    [0x1f8a45, 0xa31d14, 0xc9ccd0, 0xc9ccd0].forEach((c0, i) => add(rbox(0.018, 0.0085, 0.005, 0.0025), stuff({ color: c0, roughness: 0.45 }), 0.0705, 0.019 - i * 0.0115, 0.0235, box));
+    [0x1f8a45, 0xa31d14, 0xc9ccd0, 0xc9ccd0].forEach((c0, i) => add(rbox(0.018, 0.0085, 0.005, 0.0025), smooth({ color: c0, roughness: 0.45 }), 0.0705, 0.019 - i * 0.0115, 0.0235, box));
     this.drawMeter(0, 1, false);
     this.drawRadio(null);
 
@@ -503,7 +504,7 @@ export class Cabin {
     const ic = facing(0.72, 0.946, 0.155, 0.2, 0.42);
     add(rbox(0.052, 0.066, 0.007, 0.002), M.wood, 0, 0, 0, ic);
     add(panel(0.044, 0.0567, 0.001), stuff({ map: icon.t, roughness: 0.32, metalness: 0.35 }), 0, 0, 0.0038, ic);
-    add(frame(0.0455, 0.058, 0.001, 0.0011), stuff({ color: 0xc9983c, metalness: 1, roughness: 0.3 }), 0, 0, 0.004, ic);
+    add(frame(0.0455, 0.058, 0.001, 0.0011), smooth({ color: 0xc9983c, metalness: 1, roughness: 0.3 }), 0, 0, 0.004, ic);
     // licence card
     const card = (this.card = canvas(512, 330));
     this.paintCard(card.g), spent(card.t);

@@ -8,11 +8,11 @@ const HIGH = { sharp: 8.3e6 }, PHONE = { slow: 34 }, PLAIN = {}; // the last ask
 const card = (always, street, all) => (scale) => always + street * scale ** 0.8 + all * scale * scale;
 const dice = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-/** beat: ms between two pictures that the screen can show. page: ms that the page needs for one. shake: how wrong the times are that it is told. hot: how many times slower a card gets that is given no rest. fuller: the same for everybody, in the course of the first minute. jumpy: how much more or less it is from one second to the next, as streets go by, and uneven: the same for the page. dots: what the card says of itself, if it does. held: somebody has chosen the level. Gives the last minute of three. */
-function drive({ q = HIGH, scale = 1, most = 1.333, beat, page = 4, needs, shake = 0, hot = 1, fuller = 1, jumpy = 1, uneven = 1, dots = () => 0, held, seed = 1, tried, drives }) {
+/** beat: ms between two pictures that the screen can show. page: ms that the page needs for one. shake: how wrong the times are that it is told. hot: how many times slower a card gets that is given no rest. fuller: the same for everybody, in the course of the first minute. jumpy: how much more or less it is from one second to the next, as streets go by, and uneven: the same for the page. built: ms more for the page in one of eight moments of three seconds, as when houses are built. dots: what the card says of itself, if it does. held: somebody has chosen the level. Gives the last minute of three. */
+function drive({ q = HIGH, scale = 1, most = 1.333, beat, page = 4, needs, shake = 0, hot = 1, fuller = 1, jumpy = 1, uneven = 1, built = 0, dots = () => 0, held, seed = 1, tried, drives }) {
   let own = page;
-  const kept = [], said = [], pace = new Pace(q, scale, { rescale: () => (extra = 60), keep: (k) => kept.push(k), lower: () => (said.push('lower'), (lowered = true)), thin: () => thinned++, higher: () => said.push('higher'), settle: () => said.push('settle'), warn: () => said.push('warn') }, tried), rnd = dice(seed), quarter = dice(seed + 7), street = dice(seed + 99), done = [0, 0], log = [];
-  let t = 0, free = 0, ready = 0, then = 0, extra = 0, lowered = false, thinned = 0, heat = 0, turn = 0, much = 1, busy = 1;
+  const kept = [], said = [], pace = new Pace(q, scale, { rescale: () => (extra = 60), keep: (k) => kept.push(k), lower: () => (said.push('lower'), (lowered = true)), thin: () => thinned++, higher: () => said.push('higher'), settle: () => said.push('settle'), warn: () => said.push('warn') }, tried), rnd = dice(seed), quarter = dice(seed + 7), street = dice(seed + 99), site = dice(seed + 8), done = [0, 0], log = [];
+  let t = 0, free = 0, ready = 0, then = 0, extra = 0, lowered = false, thinned = 0, heat = 0, turn = 0, much = 1, busy = 1, next = 0, more = 0;
   pace.upTo(most);
   if (held) pace.hold(true);
   while (t < 18e4) {
@@ -20,9 +20,10 @@ function drive({ q = HIGH, scale = 1, most = 1.333, beat, page = 4, needs, shake
     t = Math.ceil(Math.max(t + beat / 2, free, done[0]) / beat - 1e-6) * beat;
     const now = t + (rnd() + rnd() - 1) * shake;
     if (!pace.due(now)) { free = t + 0.1; continue; }
-    if (then) pace.adapt(now - then, (own += (page * busy - own) * 0.05), drives, dots(pace.scale) * much), log.push({ t, ms: now - then, scale: pace.scale });
+    if (then) pace.adapt(now - then, (own += (page * busy + more - own) * 0.05), drives, dots(pace.scale) * much), log.push({ t, ms: now - then, scale: pace.scale });
     then = now;
-    const p = page * busy * (0.9 + 0.2 * rnd()) + extra;
+    if (t > next) (next = t + 3000), (more = site() < 0.125 ? built : 0);
+    const p = (page * busy + more) * (0.9 + 0.2 * rnd()) + extra;
     extra = 0;
     free = t + p;
     if (t > turn) (turn = t + 1000), (much = jumpy ** (street() * 2 - 1)), Math.floor(t / 6000) !== Math.floor((t - 1000) / 6000) && (busy = uneven ** (quarter() * 2 - 1));
@@ -196,4 +197,27 @@ test('a level that is only tried stays if it runs as smoothly as the one before,
     assert.equal(drive({ beat: 16.67, needs, tried: true }).said[0], said, String(needs(1)));
   assert.deepEqual(drive({ beat: 16.67, needs: card(20, 12, 10), tried: true }).said, ['lower'], 'and says so once');
   assert.deepEqual(drive({ beat: 16.67, needs: card(20, 12, 10) }).said, [], 'one that began there may be that slow: it has fewer pixels, and nothing better to go back to');
+});
+
+test('a phone that our own code holds up, and not its graphics card, gets back the pixels that it gave up for nothing', () => {
+  const q = { slow: 34, least: 0.5 }, own = { q, most: 1, scale: 0.5, beat: 16.67 };
+  for (const page of [24, 29]) {
+    const r = drive({ ...own, page, needs: card(8, 4, 6) });
+    between(r.scale, 0.79, 1, 'scale'), between(r.fps, 29, 31, 'fps'), assert.equal(r.thinned, 0);
+  }
+  between(drive({ ...own, page: 48, needs: card(8, 4, 6) }).scale, 0.79, 1, 'also where it does not get near 30');
+});
+test('and where they are what takes long after all, it stays with few', () => {
+  const q = { slow: 34, least: 0.5 }, card24 = card(4, 4, 80);
+  for (const page of [8, 21]) {
+    const r = drive({ q, most: 1, scale: 0.5, beat: 16.67, page, needs: card24 });
+    between(r.scale, 0.5, 0.66, 'scale'), between(r.fps, 27, 31, 'fps');
+  }
+});
+
+test('after a bad moment a phone has its pixels again soon, not after minutes', () => {
+  for (const how of [{ page: 24, needs: card(12, 6, 6) }, { page: 9, needs: card(12, 6, 9) }]) {
+    const seeds = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => drive({ q: { slow: 34, least: 0.5 }, most: 1, beat: 16.67, built: 26, jumpy: 1.5, seed, ...how }).scale);
+    between(seeds.reduce((a, b) => a + b, 0) / 8, 0.8, 1, 'scale');
+  }
 });
