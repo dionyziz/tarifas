@@ -224,11 +224,11 @@ test('nearly every stop has a place for a bus: out of the junctions, before the 
   assert.ok(all > 600 && places > all * 0.9 && wires > 10, `${places} of ${all}, ${wires} for trolleys only`);
 });
 /** A street of so many metres with a stop in the middle, a way round at each end, and cars that never come into being by themselves. */
-function lineOf(lanes, stops, len = 300) {
+function lineOf(lanes, stops, len = 300, one = 1) {
   const N = [[0, 0], [len, 0], [len, 200], [0, 200]];
   return new Nav().read({
     names: [['', '']], boundary: [], nodes: N.map(([x, z]) => [x * 10, z * 10]),
-    edges: [[0, 1], [1, 2], [2, 3], [3, 0]].map(([a, b]) => [a, b, 1, 0, 1, lanes * 16.5 + 5, 50, 1, lanes, [N[a], N[b]].flatMap(([x, z]) => [x * 10, z * 10]), 15, 0, 0, 4]),
+    edges: [[0, 1], [1, 2], [2, 3], [3, 0]].map(([a, b]) => [a, b, 1, 0, one, lanes * 16.5 + 5, 50, 1, lanes, [N[a], N[b]].flatMap(([x, z]) => [x * 10, z * 10]), 15, 0, 0, 4]),
   }, null).serve(stops);
 }
 /** Steps until `ready`, or fails. */
@@ -239,7 +239,7 @@ function until(flow, secs, ready, what, each) {
   }
   assert.fail(what);
 }
-const put = (flow, e, k, s, kind) => { const L = flow.lane(e, 1, k), c = flow.make(L, s, { kind, think: 0, free: true }); return flow.plan(c), flow.add(c), c; };
+const put = (flow, e, k, s, kind, dir = 1) => { const L = flow.lane(e, dir, k), c = flow.make(L, s, { kind, think: 0, free: true }); return flow.plan(c), flow.add(c), c; };
 test('a bus blinks right, stands at its stop, blinks left and drives on', () => {
   const town = lineOf(2, [[0, 1, 1500, 1500, 60, 1, 'A', '222'], [0, 1, 2500, 2500, 60, 0, 'B', '5*'], [0, 1, 1620, 1620, 60, 0, 'A', '230']]), flow = new Flow(town, 0);
   for (const kind of [BUS, TROLLEY]) {
@@ -270,6 +270,20 @@ test('the second bus stops behind the first one, the third does not, and a car g
     const watch = () => { for (const o of [a, b, c, d]) if (o.route[o.i].e !== town.edges[0]) out.add(o); for (const [i, o] of [a, b, c, d].entries()) if (o.halt === 2) stood[i] = o.x; flow.cars.forEach((p, i) => { for (const q of flow.cars.slice(0, i)) assert.ok(!touch(p, q, 0.3), `${p.kind} and ${q.kind} are in the same place at ${p.x}`); }); };
     until(flow, 150, () => out.size === 4, 'somebody waits for ever', watch);
     assert.ok(stood[0] > 145 && stood[1] < stood[0] - LENS[BUS] && stood[1] > stood[0] - 20 && !(stood[2] < stood[0] - 20) && stood[3] === undefined, `they stood at ${stood}`);
+  }
+});
+test('two buses do not stand nose to nose on both sides of a narrow street', () => {
+  const town = lineOf(2, [[0, 1, 1400, 1400, 36, 1, 'A', ''], [0, -1, 1660, 1660, -36, 1, 'B', '']], 300, 0), flow = new Flow(town, 0), [e] = town.edges;
+  for (const [west, east] of [[60, 100], [100, 60], [90, 90], [100, 20]]) {
+    flow.clear();
+    const buses = [put(flow, e, 0, west, BUS), put(flow, e, 0, east, BUS, -1)], all = [...buses, put(flow, e, 0, west - 12, 0), put(flow, e, 0, east - 12, 0, -1), put(flow, e, 0, west - 18, 3), put(flow, e, 0, 2, 3, -1)], out = new Set();
+    let stood = 0;
+    until(flow, 90, () => out.size === all.length, `somebody does not get past, from ${west} and ${east}`, () => {
+      for (const c of all) if (c.route[c.i].e !== e) out.add(c);
+      const there = buses.filter((c) => c.halt > 1);
+      assert.ok(there.length < 2, 'both stand there'), (stood += there.length);
+    });
+    assert.ok(stood > 80, 'neither of them stopped');
   }
 });
 test('in town they stop wherever they come past, leave again, and nobody waits behind them for ever', { timeout: 240_000 }, () => {

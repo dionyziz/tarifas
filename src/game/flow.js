@@ -85,6 +85,7 @@ export const BOTH = 2; // in `blink`: the hazard lights
 const APART = 250; // metres between two of them, so that they never close a street together
 const PAST = 2.1; // metres that the middle of a car needs from one side of a one-way street to the other, or nobody gets past them (see `room`): not where others are parked half on the pavement
 // Buses do nearly the same at their stops, without the hazard lights: right to get in, left to get out, and nobody can honk them away.
+const NOSES = 25; // metres between the noses of two who stand on both sides of a street with one lane each way. Whoever goes round the one has to be back in the lane before the other
 const STAY = [8, 20], AGAIN = 60, GENTLE = 2.4, NONE = []; // seconds that they stand there, metres to the next stop that they need, for some have a pole for every line, and twice how hard they brake for it
 const SOON = 40; // seconds: a tram that comes before a queue has had its green
 const SQUEEZE = 8; // seconds that somebody has to get past another who waited for them just as they did
@@ -1039,13 +1040,23 @@ export class Flow {
     let room = spot - c.len / 2 - 2;
     P.cars.forEach((o, q) => o !== c && P.on[q] < c.s && (room -= o.len + 2));
     for (const [o, T] of this.boxes.get(P.dir > 0 ? P.e.a : P.e.b) || []) if (T.to === P && !P.cars.includes(o)) room -= o.len + 2;
-    if (room < 0) return false;
+    if (room < 0 || this.facing(P, spot, c.len)) return false;
     const [x, z] = P.at(spot, this.p3 ??= [0, 0, 0, 0]);
     if (drivers.some((p) => p.here === false && Math.hypot(p.x - x, p.z - z) < 60)) return false;
     const right = P.dir > 0 ? P.e.free[1] : -P.e.free[0];
     c.spot = spot;
     c.berth = clamp(right - (c.hw - 0.9) - this.off(P), 0, 1.5); // it always stays in the lane with half of it
     return true;
+  }
+  /** Would somebody who stands here have another one in front, a little further on at the other side? Whoever goes round the one then meets the other, and nobody gets out of there: seen between two buses, for five minutes. */
+  facing(P, s, len) {
+    const { e, dir } = P;
+    if (this.lanes(e, dir).n !== 1 || this.lanes(e, -dir).n !== 1) return false;
+    const O = this.lane(e, -dir, 0);
+    return O.cars.some((o, k) => {
+      const ahead = o.halt ? O.len - (o.halt === PULL ? o.spot : O.on[k]) - s : -1;
+      return ahead > 0 && ahead < NOSES + (o.len + len) / 2;
+    });
   }
   /** One of those at the kerb, while it stands there. */
   idle(c, dt) {
@@ -1151,7 +1162,7 @@ export class Flow {
         if (o !== c && o.halt && at > c.s && at - o.len / 2 < s + c.len / 2 + 1.5 && at + o.len / 2 > s - c.len / 2) (s = at - o.len / 2 - 1.6 - c.len / 2), (more = true);
       }
     }
-    if (s < q.lo || s < q.s - 18 || far(s - c.s)) return this.served(c), 99; // no room there, or it would be the third: it goes on
+    if (s < q.lo || s < q.s - 18 || far(s - c.s) || this.facing(P, s, c.len)) return this.served(c), 99; // no room there, or it would be the third: it goes on
     (c.halt = PULL), (c.spot = s), (c.berth = q.berth), (c.left = 90);
     return 99;
   }
