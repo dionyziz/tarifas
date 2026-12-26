@@ -17,6 +17,9 @@ test('a house hides what is behind it, a street and a gap do not', () => {
   assert.ok(!w.between(-200, 0, 200, 0) && !w.between(-200, 4, 200, 4) && !w.between(-200, -4, 200, -4), 'along the street');
   assert.ok(!w.between(0, -80, 0, 80), 'past the end of the row');
   assert.ok(w.between(-30, -80, 45, 80));
+  const lane = new Walls(drawn([box(-60, 0, 58, 80), box(4, 0, 58, 80)]));
+  assert.ok(!lane.between(1, -40, 1, 120), 'down a lane of six metres');
+  assert.ok(lane.between(-40, -40, -40, 120));
   assert.ok(!w.at(-9999, 0) && !w.at(0, 9999) && !new Walls(drawn([])).between(-50, 0, 50, 0), 'where the map has nothing');
 });
 
