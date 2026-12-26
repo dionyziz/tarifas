@@ -7,7 +7,7 @@ import { U } from '../world/materials.js';
 import { casts, CLOSE, MIDDLE } from '../world/rings.js';
 import { ZEBRA } from '../game/nav.js';
 import { dressed, quarter, theirs } from '../world/quarters.js';
-import { LEAN } from '../level.js';
+import { KEEN, LEAN } from '../level.js';
 import { Passenger } from '../cab/passenger.js';
 import { far, near, posed, SEAT } from './body.js';
 
@@ -156,7 +156,7 @@ export function flush(pl, n) {
   for (const k in pl.a) pl.a[k].needsUpdate = true;
 }
 
-const DETAILED = LEAN ? 17 : 30; // metres: whoever is further away is a simpler figure
+const DETAILED = LEAN ? 17 : 30 * KEEN; // metres: whoever is further away is a simpler figure
 export class People {
   constructor(scene, mats, city, nav, count) {
     Object.assign(this, { city, nav, count });

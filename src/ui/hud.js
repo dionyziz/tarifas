@@ -1,5 +1,6 @@
 import { CITY } from '#here';
 import { SIDES, bare, buttonList, cap, el, esc, euro, keyList, partOf, sideOf } from './bits.js';
+import { Graphics } from './graphics.js';
 import { Menu } from './menu.js';
 import { TOUCH, hold } from './touch.js';
 import { SYSTEM, leave } from './where.js';
@@ -34,11 +35,14 @@ export class Hud {
     this.pr = el('div', 'prompt');
     this.st = el('div', 'stats');
     this.rc = el('div', 'receipt');
-    this.kb = el('div', 'keys', `<button class="help" aria-expanded="false">${cap('menu', '?')}<span class="for-keys">Πλήκτρα</span><span class="for-pad">Κουμπιά</span></button><a class="onair insta update" target="_blank" hidden></a><a class="onair" target="_blank" rel="noopener" hidden></a>` +
+    this.graphics = new Graphics(root, (level) => this.onGraphics?.(level));
+    this.kb = el('div', 'keys', `<div class="corner"><button class="help" aria-expanded="false">${cap('menu', '?')}<span class="for-keys">Πλήκτρα</span><span class="for-pad">Κουμπιά</span></button></div><a class="onair insta update" target="_blank" hidden></a><a class="onair" target="_blank" rel="noopener" hidden></a>` +
       `<a class="onair insta" href="${PAGE}" target="_blank" rel="me noopener" hidden><kbd>O</kbd><i>Ακολουθήστε αυτό το ταξί στο <span>Instagram</span></i></a><div class="hint"></div>`);
     this.hint = this.kb.lastChild;
     this.hp = el('div', 'allkeys', `<div class="for-keys">${keyList()}</div><div class="for-pad">${buttonList()}</div>`);
-    this.kb.firstChild.onclick = () => (this.kb.firstChild.blur(), this.help());
+    const help = this.kb.querySelector('.help');
+    help.onclick = () => (help.blur(), this.help());
+    help.before(this.graphics.button('help level', true));
     this.hp.onclick = () => this.help(false);
     this.credit = el('div', 'credit', 'Χάρτης © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Microsoft, ESA WorldCover');
     this.jb = el('div', 'job'); // the passenger's note: where to, and the button for the lost
@@ -310,7 +314,7 @@ export class Hud {
   help(on = !this.helps) {
     if (this.mn) return this.mn.help();
     this.hp.classList.toggle('on', on);
-    this.kb.firstChild.setAttribute('aria-expanded', on);
+    this.kb.querySelector('.help:not(.level)').setAttribute('aria-expanded', on);
   }
   /** Something else is there to be read. */
   get busy() {

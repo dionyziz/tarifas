@@ -73,6 +73,25 @@ html, body { margin: 0; height: 100%; background: #0d1016; overflow: hidden; fon
 .allkeys div { display: contents; }
 .allkeys kbd, .allkeys i { justify-self: start; }
 .keys:has(+ .allkeys.on) :is(.hint, .onair) { opacity: 0; }
+.tech { position: absolute; left: 22px; top: 96px; z-index: 4; display: none; gap: 10px; max-width: calc(100vw - 44px); padding: 12px 16px 14px; background: rgba(10,14,22,.66); border-radius: 4px; font: 500 12px/1.45 var(--text); font-variant-numeric: tabular-nums; pointer-events: none; }
+.tech.on { display: grid; }
+.tech p, .tech ul { margin: 0; padding: 0; list-style: none; }
+.tech strong { font-size: 26px; line-height: 1; }
+.tech div { display: grid; grid-template-columns: auto minmax(0, 300px); gap: 1px 14px; }
+.tech span { opacity: .72; }
+.tech b { font-weight: 600; overflow-wrap: anywhere; }
+.tech ul { display: grid; grid-template-columns: auto auto; gap: 2px 18px; justify-content: start; }
+.tech i { display: inline-block; width: 30px; font-style: normal; font-weight: 700; color: #7ee08a; }
+.tech .no { opacity: .72; }
+.tech .no i { color: #ff9b86; }
+@media (max-height: 560px) {
+  .tech { left: max(8px, env(safe-area-inset-left)); top: 8px; grid-template-columns: auto auto; gap: 4px 16px; padding: 8px 12px; font-size: 10px; line-height: 1.35; }
+  .tech p { grid-column: 1 / -1; }
+  .tech strong { font-size: 18px; }
+  .tech div { grid-template-columns: auto minmax(0, 170px); gap: 0 10px; align-content: start; }
+  .tech ul { grid-template-columns: auto; gap: 0; align-content: start; }
+}
+@media (max-width: 480px) { .tech { grid-template-columns: auto; max-width: calc(100vw - 16px); left: 8px; } }
 kbd { font: 600 12px var(--text); border: 1.5px solid rgba(255,255,255,.75); border-radius: 4px; padding: 2px 7px; margin-right: 9px; }
 .stats, .keys, .prompt { visibility: hidden; }
 .playing .stats, .playing .keys, .playing .prompt { visibility: visible; }
@@ -737,9 +756,10 @@ body:not(.gps) .with-gps { display: none !important; }
 }
 .menu.off .signs a { visibility: hidden; opacity: 0; transition: none; } /* the board in the street is what stays */
 /* the whole screen, for a computer: where the keys are later on (whole.js) */
-.whole { position: fixed; right: 22px; top: 16px; }
-@media (max-width: 1079px) { .whole { top: 60px; } } /* under the number of those who are driving */
-@media (max-width: 720px), (max-height: 520px) { .whole { display: none; } }
+.menu > .corner { position: fixed; right: 22px; top: 16px; }
+@media (max-width: 1279px) { .menu > .corner { flex-direction: column; align-items: end; } } /* or they reach the sign to the other city */
+@media (max-width: 1079px) { .menu > .corner { top: 60px; } } /* under the number of those who are driving */
+@media (max-width: 720px), (max-height: 520px) { .menu > .corner { display: none; } }
 /* who else is driving: a blue disc with Athens on it, or just the number where there is no room for one. The radio between them, while it is on, stands beside it (wireless.js) */
 .city { position: fixed; display: flex; gap: 12px; }
 .others { position: relative; margin: 0; background: var(--plate); color: #fff; }
@@ -875,3 +895,24 @@ body:not(.padded) .for-pad, .padded :is(.for-keys, .for-touch) { display: none !
 .padded.touch .playing .pads { display: none; }
 .padded.touch .help { display: block; }
 @media (max-height: 620px) { .padded .playing .allkeys.on { grid-template-columns: auto auto; column-gap: 26px; } }
+
+/* the graphics (graphics.js): the button beside the keys, in the menu and in the street, and the short list under it */
+.corner { display: flex; gap: 8px; }
+.help:not(:has(kbd)) { padding-left: 13px; }
+@media (min-width: 721px) and (min-height: 521px) { body:not(.touch) .more .level { display: none; } } /* it stands in the corner there */
+.touch .asks .help.level { display: block; } /* a phone has no room for it in the street, and gets it when it is needed. Otherwise it stands on the map */
+.fold.level { left: auto; right: calc(3% + 12px); }
+.touch .asks .toast:not(.tuner) { margin-top: 42px; } /* below it: it is what it speaks of */
+.graphics { position: fixed; z-index: 14; display: grid; width: max-content; max-width: min(300px, calc(100vw - 16px)); max-height: calc(100vh - 16px); box-sizing: border-box; overflow-y: auto; padding: 6px; border-radius: 4px; background: #0c0f15; box-shadow: 0 0 0 1px rgba(255,255,255,.22); color: #fff; font: 500 15px/1.35 var(--text); pointer-events: auto; }
+.graphics > button { display: grid; grid-template-columns: 24px auto 1fr; align-items: center; min-height: 38px; padding: 6px 16px 6px 8px; border: 0; border-radius: 3px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.graphics > button:hover { background: rgba(255,255,255,.12); }
+.graphics > button::before { content: ''; width: 11px; height: 11px; box-sizing: border-box; border: 2px solid rgba(255,255,255,.6); border-radius: 50%; }
+.graphics > button[aria-pressed=true]::before { border: 0; background: var(--cab, #ffc400); }
+.graphics b { font-weight: 700; }
+.graphics em { margin-left: 9px; font-style: normal; color: var(--cab, #ffc400); }
+.graphics i { grid-column: 2 / 4; font-style: normal; }
+.graphics i:empty { display: none; }
+.graphics p { width: 0; min-width: calc(100% - 20px); margin: 6px 10px 5px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.22); font-size: 13.5px; text-wrap: pretty; }
+.graphics p span:not(:empty) { margin-right: 10px; }
+.graphics p button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.graphics p:not([hidden]) + p { margin-top: 0; padding-top: 0; border: 0; }

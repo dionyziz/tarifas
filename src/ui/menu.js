@@ -95,7 +95,7 @@ export class Menu {
         <nav class="more"><a href="/odigos" data-page="how">Πώς παίζεται</a>${last ? '<a href="/nea" data-page="news">Τα νέα</a>' : ''}<button data-page="code">Έχω κωδικό</button><button data-page="own" hidden>Τα κλειδιά σας</button><button class="who"></button></nav>
         <p class="foot"><a href="https://x.com/${TWITTER}" target="_blank" rel="me noopener">Twitter</a> <a class="insta" href="${PAGE}" target="_blank" rel="me noopener">Instagram</a> <a href="/diafimistite" target="_blank">Διαφημιστείτε</a> <a href="/aporrito" target="_blank">Τι κρατάμε</a> <a href="/oroi" target="_blank">Όροι</a> <a href="mailto:${MAIL}">${MAIL}</a></p></div>
       </div>
-      ${CAN ? '<button class="help whole"></button>' : ''}
+      <div class="corner">${CAN ? '<button class="help whole"></button>' : ''}</div>
       <div class="city"><figure class="others" hidden><figcaption></figcaption><div class="athens"></div></figure></div>`));
     if (CITY.poster) m.classList.add('painted'), m.setAttribute('style', Object.entries(CITY.poster).map(([k, v]) => `--${k}: ${v}`).join('; '));
     this.links = [...m.querySelectorAll('.signs a')];
@@ -132,6 +132,8 @@ export class Menu {
       if (was) this.at('.old .rank').textContent = was.rank;
     };
     if (CAN) this.whole();
+    this.at('.corner').prepend(hud.graphics.button('help'));
+    this.at('.more').append(hud.graphics.button('level')); // where there is no room for the corner
     this.who();
     this.progress(0);
     void this.others();
@@ -205,6 +207,7 @@ export class Menu {
   leave() {
     if (!this.fit || !this.may || this.sheets.e || this.gone) return;
     this.gone = true;
+    this.hud.graphics.open(null);
     this.e.classList.add('off');
     setTimeout(() => this.e.remove(), 700);
     this.hud.root.classList.add('playing');

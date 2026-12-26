@@ -37,7 +37,7 @@ import { CITY } from '#here';
 import { onwards, SIGNS } from '../cities/signs.js';
 export { STREET_LINES } from './lines.js';
 
-const SHARE = { high: 1, medium: 0.75, low: 0.45, phone: 0.4, light: 0.25, least: 0.2 };
+const SHARE = { ultra: 1, high: 1, medium: 0.75, low: 0.45, phone: 0.4, light: 0.25, least: 0.2 };
 
 export class Street {
   /** g: { scene, camera, mats, city, nav, traffic, people, vehicles, sky, car, sound, weather, clock } */
