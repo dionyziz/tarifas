@@ -1146,7 +1146,7 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
         vec3 st = texture2D(tNoise, vec2(vWP.x + vWP.z, vWP.y * .3) * .23).rgb, each = texture2D(tNoise, vWP.xz * .021).rgb;
         diffuseColor.rgb *= vec3(.80, .78, .73) * (.62 + .3 * each.g + .28 * st.g) * mix(.66, 1., smoothstep(0., .3, vUp + .1 * st.r));`);
   }, { relief: [STONE, 0.7, 0.2, 0.35] });
-  const metal = lit('bark', new THREE.MeshStandardMaterial({ color: 0x5f6568, roughness: 0.5, metalness: 0.6, vertexColors: true }), thinner({ value: new THREE.Vector4(0, 0, 1e6, 2e6) }), { relief: [METAL, 0.5, 0.16, 0.45] });
+  const metal = lit('bark', new THREE.MeshStandardMaterial({ color: LOOK.metal || 0x5f6568, roughness: 0.5, metalness: 0.6, vertexColors: true }), thinner({ value: new THREE.Vector4(0, 0, 1e6, 2e6) }), { relief: [METAL, 0.5, 0.16, 0.45] });
 
   // scooters: paint, rubber and chrome told apart by brightness
   const gloss = lit('gloss', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.1 }), (s) => {

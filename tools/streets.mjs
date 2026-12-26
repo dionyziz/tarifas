@@ -3,7 +3,7 @@ import { PLACE } from './cities/index.mjs';
 import * as G from './geo.mjs';
 
 /** Kinds of tree, as in src/world/props.js. */
-export const ORANGE = 0, MULBERRY = 1, PINE = 2, CYPRESS = 3, PALM = 4, PLANE = 5, OLEANDER = 6;
+export const ORANGE = 0, MULBERRY = 1, PINE = 2, CYPRESS = 3, PALM = 4, PLANE = 5, OLEANDER = 6, PRIVET = 8;
 
 /** How far up the dice go for a plane and for a mulberry; the rest are bitter oranges. On avenues, on main streets, on small ones, and for a single tree of which the map does not say what it is. */
 const { avenue: AVENUE = [0.7, 1], main: MAIN = [0.3, 0.65], small: LITTLE = [0.08, 0.4], single: SINGLE = [0.4, 0.75] } = PLACE.trees || {};
@@ -18,6 +18,7 @@ export const dieOf = (name, n, i) => (PLACE.steady && name ? steady(name) : n ||
 export function treeOf(name, cls, i) {
   if (PLACE.tall.test(name)) return PLANE;
   if (PLACE.treeless?.test(name)) return null;
+  if (PLACE.evergreen?.test(name)) return PRIVET;
   return grown(cls <= 2 ? AVENUE : cls === 3 ? MAIN : LITTLE, G.rnd(name ? steady(name) : i, 17));
 }
 
@@ -30,6 +31,19 @@ export function treeKind(t, r) {
   if (/Citrus/i.test(what)) return ORANGE;
   if (/Olea/i.test(what)) return MULBERRY;
   return grown(SINGLE, r);
+}
+
+/** The kind of a row of trees, and its trees: [x, z, kind, how far from others they have to be]. */
+export const rowKind = (t, id) => (/needleleaved/.test(t.leaf_type) && !t.genus && !t.species ? (G.rnd(id, 9) < 0.6 ? CYPRESS : PINE) : treeKind(t, G.rnd(id, 8)));
+export function row(line, kind) {
+  const step = kind === CYPRESS ? 3.6 : kind === PLANE || kind === PINE ? 8 : 6.5, out = [];
+  let to = step / 2; // metres to the next one
+  for (let k = 1; k < line.length; k++) {
+    const [ax, az] = line[k - 1], [bx, bz] = line[k], l = Math.hypot(bx - ax, bz - az);
+    for (; to < l; to += step) out.push([ax + ((bx - ax) * to) / l, az + ((bz - az) * to) / l, kind, step * 0.6]);
+    to -= l;
+  }
+  return out;
 }
 
 /** Bus lanes (PLACE.psv: also where the map only says how many; PLACE.shared: those the mappers have not drawn): 1 along the right-hand kerb, 2 along the left-hand one, where the buses come the other way. */

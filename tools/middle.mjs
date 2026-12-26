@@ -3,8 +3,9 @@
 // Every street and every junction keeps its number. Avenues, tracks, bridges, tunnels and all that the centre has stay where they are.
 import * as G from './geo.mjs';
 
-const FAR = 13, OPEN = 12; // metres: how far to each side we look for a wall, and what counts as nothing in the way
+const OPEN = 12; // metres: how far to each side we look for a wall, more is nothing in the way
 const ROOM = [0, 0, 0, 6, 5, 4, 3]; // metres to the wall that are enough, by class of street: with more on both sides it stays where it is
+const TIGHT = 1.8, WALK = 3.6; // metres of pavement: an avenue with less than the first on one side moves until it has the second there, or as much as on the other
 const STEP = 4, ENDS = 5; // metres: from one place that we measure at to the next, and how far from a junction the first one is
 const REACH = 42, MOUTH = 10; // metres: where a street may bend, and how soon after a junction that does not move
 const MOST = 2.6; // metres that anything moves in one round
@@ -51,7 +52,8 @@ export function middle({ nodes, edges, houses, inside, still, held = () => false
   const loose = edges.filter((e) => !still(e)), fixed = new Set(edges.filter(still).flatMap((e) => [e.a, e.b])), moved = new Set();
 
   /** Metres to the first wall to the right and to the left of x, z, less than none if a house stands on it. Another street beside this one counts as a wall at its kerb. */
-  const clear = (x, z, dx, dz, e, roads) => {
+  const clear = (x, z, dx, dz, e, roads, open = OPEN) => {
+    const FAR = open + 1;
     const out = [[], []], cross = ([ax, az, bx, bz]) => {
       const ex = bx - ax, ez = bz - az, D = -dz * ez - dx * ex; // our normal is -dz, dx
       if (Math.abs(D) < 1e-9) return null;
@@ -66,9 +68,9 @@ export function middle({ nodes, edges, houses, inside, still, held = () => false
       if (t !== null && Math.abs(t) < FAR) out[t > 0 ? 0 : 1].push(Math.max(0.5, Math.abs(t) - o.hw - 0.5));
     }
     const side = out.map((l) => l.sort((a, b) => a - b));
-    if (!inside(x, z)) return side.map((l) => Math.min(OPEN, l[0] ?? OPEN));
+    if (!inside(x, z)) return side.map((l) => Math.min(open, l[0] ?? open));
     // a house stands here: out on the nearer side, and there up to the next wall
-    const near = (side[0][0] ?? FAR) <= (side[1][0] ?? FAR) ? 0 : 1, free = Math.min(OPEN, side[near][1] ?? OPEN), room = [0, 0];
+    const near = (side[0][0] ?? FAR) <= (side[1][0] ?? FAR) ? 0 : 1, free = Math.min(open, side[near][1] ?? open), room = [0, 0];
     (room[near] = free), (room[1 - near] = -(side[near][0] ?? 0));
     return room;
   };
@@ -92,7 +94,7 @@ export function middle({ nodes, edges, houses, inside, still, held = () => false
       });
       const own = pts.map((_, k) => (k === 0 ? joints[e.a] : k === pts.length - 1 ? joints[e.b] : { x: 0, z: 0 }));
       shapes.push({ e, pts, own });
-      const room = ROOM[e.cls] || 3;
+      const half = e.full ?? e.hw, room = e.cls < 3 ? half + WALK : ROOM[e.cls] || 3, open = Math.max(OPEN, e.cls < 3 ? room + WALK : 0);
       for (let k = 1; k < pts.length; k++) {
         const [ax, az] = pts[k - 1], l = at[k] - at[k - 1];
         if (l < 0.05) { rods.push([own[k - 1], own[k], 0, 0, 1]); continue; }
@@ -101,8 +103,8 @@ export function middle({ nodes, edges, houses, inside, still, held = () => false
         for (let d = STEP / 2; d < l; d += STEP) {
           const s = at[k - 1] + d;
           if (len > 2 * ENDS + STEP ? s < ENDS || s > len - ENDS : Math.abs(s - len / 2) > STEP / 2) continue;
-          const [R, L] = clear(ax + dx * d, az + dz * d, dx, dz, e, roads), D = Math.min((L + R) / 2, room);
-          if (L >= D && R >= D && L + R >= 2 * OPEN) continue;
+          const [R, L] = clear(ax + dx * d, az + dz * d, dx, dz, e, roads, open), D = Math.min((L + R) / 2, room);
+          if ((L >= D && R >= D && L + R >= 2 * open) || (e.cls < 3 && Math.min(L, R) >= half + TIGHT)) continue;
           pulls.push([own[k - 1], own[k], d / l, -dz, dx, D - L, R - D, 1 / Math.max(2, D)]);
         }
       }
