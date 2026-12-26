@@ -30,3 +30,24 @@ export function* normals(at, lists) {
   }
   return out;
 }
+
+/** A piece of the ground, nu by nv cells from its point `first` on, with only every `step`-th point: { idx: its triangles, off: how many metres the ground is away from them at most }.
+    at: x, y and z of all points, nx of them in a row. wet(point): under water, where nobody sees how far off it is, nor whether there is anything. */
+export function coarser(at, first, nx, nu, nv, step, wet = () => false) {
+  const idx = [], y = (k) => at[k * 3 + 1];
+  let off = 0;
+  for (let j = 0; j < nv; j += step)
+    for (let i = 0; i < nu; i += step) {
+      const w = Math.min(step, nu - i), l = Math.min(step, nv - j), a = first + j * nx + i, b = a + w, d = a + l * nx, c = d + w;
+      let dry = false;
+      for (let v = 0; v <= l; v++)
+        for (let u = 0; u <= w; u++) {
+          const k = a + v * nx + u, s = u / w, t = v / l;
+          if (wet(k)) continue;
+          dry = true;
+          off = Math.max(off, Math.abs(y(k) - (s + t <= 1 ? y(a) + (y(b) - y(a)) * s + (y(d) - y(a)) * t : y(c) + (y(d) - y(c)) * (1 - s) + (y(b) - y(c)) * (1 - t))));
+        }
+      if (dry) idx.push(a, d, b, b, d, c);
+    }
+  return { idx: Uint32Array.from(idx), off };
+}
