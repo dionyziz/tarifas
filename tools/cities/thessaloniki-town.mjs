@@ -1,10 +1,10 @@
 // More famous buildings of Thessaloniki: the port, the station, theatres, museums, the villas of the Exoches, the walls, the stadiums and the statues.
 // Same words as in thessaloniki-landmarks.mjs.
-import { ARCHED, ARCHES, CONCRETE, GLASS, GLASSY, LOUVRE, MARBLE, NEO, OFFICE, PUNCHED, ROUGH, SHUTTERS, SLABS, SLOTS, TILES, WHITE, circle, doorway, grow, palace, portico, range, rect, wing } from '../site.mjs';
-import { balcony, crown, flag, gable } from '../centre.mjs';
-import { across, dome, facing, light, out, rail } from '../more.mjs';
-import { BRONZE, limb, person, plinth, rider, turn } from './statues.mjs';
-import { arch, corner, dice, gabled, lerp, mid, pace, ring, row, uv } from './shapes.mjs';
+import { ARCHES, GLASS, GLASSY, MARBLE, NEO, OFFICE, ROUGH, SLABS, WHITE, circle, grow, palace, range, rect } from '../site.mjs';
+import { balcony, flag, gable } from '../centre.mjs';
+import { across, light, out, rail } from '../more.mjs';
+import { limb, plinth, rider, turn } from './statues.mjs';
+import { corner, dice, gabled, lerp, mid, row } from './shapes.mjs';
 
 const IRON = 0x33363a, SHADE = 0x2a2622;
 /** The wall between two corners of an outline that are nearest to a and b. */
@@ -223,14 +223,6 @@ function townhall(S, [b]) {
   const F = S.around(R).sort((p, q) => Math.hypot(p.at(p.L / 2, 0)[0] - 1086, p.at(p.L / 2, 0)[1] - 988) - Math.hypot(q.at(q.L / 2, 0)[0] - 1086, q.at(q.L / 2, 0)[1] - 988))[0];
   F.sign('ΔΗΜΑΡΧΕΙΟ ΘΕΣΣΑΛΟΝΙΚΗΣ', F.L / 2, 0.32, 12.22, 0.8, 0x4a4338, { glow: 0.6 });
 }
-/** The theatre of the Society for Macedonian Studies, 1962, Vassilis Kassandras: white marble, a hanging front over a glass hall. */
-function society(S, [b]) {
-  const R = b.rings[0], white = 0xeae5d9, F = S.face([803, 633], [799, 674], mid(R)), G = S.face([746, 642], [780, 643], mid(R));
-  S.flood = 0.55;
-  modern(S, R, { h: 21, floors: 6, wall: white, bay: 3.2, low: 4.6 });
-  for (const E of [F, G]) { E.box(1, E.L - 1, -0.2, 1.4, 5.2, 17.6, white, { pat: [SLABS, 1.5, 1.24] }), E.fins(2.4, E.L - 2.4, Math.round(E.L / 2.4), 0.3, 1.3, 1.8, 5.8, 17, 0xf6f2ea), E.box(0, E.L, 0, 3.4, 4.2, 4.9, white), E.columns(range(1.6, E.L - 1.6, 7), 2.8, 0.24, 0, 4.2, white, 10); }
-  F.sign('ΚΡΑΤΙΚΟ ΘΕΑΤΡΟ ΒΟΡΕΙΟΥ ΕΛΛΑΔΟΣ', F.L / 2, 3.4, 4.55, 0.5, 0x3a3a38, { glow: 0.7 }), G.sign('ΕΤΑΙΡΕΙΑ ΜΑΚΕΔΟΝΙΚΩΝ ΣΠΟΥΔΩΝ', G.L / 2, 1.9, 18, 0.7, 0x3a3a38);
-}
 /** The Royal Theatre by the White Tower, 1940, built anew in 2009: a plain box of pale stone, a tall porch. */
 function royal(S, [b]) {
   const R = b.rings[0], stone = 0xe5dac0, F = S.face([724, 809], [748, 768], mid(R)), E = S.around(R).sort((p, q) => q.L - p.L);
@@ -278,7 +270,6 @@ export const TOWN = [
   ['Αρχαιολογικό Μουσείο', ['r13081351'], museum, 500],
   ['Μουσείο Βυζαντινού Πολιτισμού', ['r13080751'], byzantium, 500],
   ['Δημαρχείο Θεσσαλονίκης', ['w265497603'], townhall, 600],
-  ['Κρατικό Θέατρο', ['w19790720'], society, 700],
   ['Βασιλικό Θέατρο', ['w19855083'], royal, 700],
   ['Λέσχη Αξιωματικών', ['w182044285'], officers, 600],
   ['Παλαιά Φιλοσοφική', ['r2948144'], philosophy, 600],
