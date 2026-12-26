@@ -29,6 +29,7 @@ export const T = {
   speech: 15 * S, // on the radio, at a time
   base: 60 * S, // the same for an admin
   hush: 1.5 * S, // no sound for this long: they have let go
+  uneven: 1.2 * S, // nobody waits longer than this for their first word (MOST in src/game/adpcm.js)
   breath: 2 * S, // before the same one may speak again
   quiet: 600 * S, // off the air, when ENOUGH others do not want to hear somebody
   ticket: 180 * S, // how old a ticket may be. A new one goes out every minute
@@ -65,7 +66,7 @@ export type ToPlayer =
   | { t: 'set'; licences: number; radio?: number; ears?: number; thanks?: true } // since when. While the radio is off, not even its name goes out. ears: how many others would hear you on it, only to those who drive, and only when it has changed
   | { t: 'new'; list: (Omit<News, 'at'> & { ago: number })[] } // what is new in the game, the last one first. ago: milliseconds since it went out, because no two clocks agree
   | { t: 'bump'; licence: number; way: [number, number]; force: number } // that cab has run into yours: which way you are pushed, and how fast it came, in metres a second
-  | { t: 'air'; licence: Voice | null; late?: number; fine?: boolean } // who speaks on it, or nobody any more. late: the longest pause between two pieces of what they said, in milliseconds. A piece is 100 long. fine: whoever speaks sends a finer copy as well, which nobody hears (src/game/adpcm.js)
+  | { t: 'air'; licence: Voice | null; late?: number; fine?: boolean } // who speaks on it, or nobody any more. late: the longest pause between two pieces of what they have just said, in milliseconds. A piece is 100 long. When they begin: of what they have said lately, so that whoever hears them waits a little longer for the first word and has no holes later. fine: whoever speaks sends a finer copy as well, which nobody hears (src/game/adpcm.js)
   | { t: 'busy' } // somebody else does
   | { t: 'mine'; ears: number } // to an admin who has asked for it: speak, so many hear you
   | { t: 'quiet'; secs: number; mutes?: true; kind?: Kind; next?: number }; // off the air for so long. mutes: ENOUGH others have muted you. kind: for what they have just said, and the next time it is so many seconds. Neither: an admin, or they press the key again
@@ -77,7 +78,7 @@ export type Word = { was: Bought; now: Bought | 'elsewhere' | 'refund' | 'over' 
 
 type Person = {
   id: string; state: 'wait' | 'offer' | 'drive';
-  radio: boolean; muted: Set<string>; spoke: number; // whether they want to hear it, whom not, and when they last finished speaking
+  radio: boolean; muted: Set<string>; spoke: number; late: number; // whether they want to hear it, whom not, when they last finished speaking, and how uneven that came in: the longest pause lately, in milliseconds
   ears: number; // how many others would hear them, as we last said, or -1
   eta?: Eta | null; hope: { at: number; place: number; eta: Eta } | null; // hope: the first thing they were told
   since: number; // in the queue
@@ -261,7 +262,7 @@ export class City {
   /** Somebody new. */
   private person(id: string): Person {
     const now = this.io.now();
-    return { id, state: 'wait', hope: null, radio: false, muted: new Set(), spoke: 0, ears: -1, paid: null, paying: false, busy: 0, since: now, licence: 0, spawn: null, offered: 0, hurry: 0, started: 0, touched: now, warned: 0, lost: 0, at: null, atTime: 0, jumps: 0, bumped: 0, trip: null, told: '', of: 0, ticketAt: 0 };
+    return { id, state: 'wait', hope: null, radio: false, muted: new Set(), spoke: 0, late: 0, ears: -1, paid: null, paying: false, busy: 0, since: now, licence: 0, spawn: null, offered: 0, hurry: 0, started: 0, touched: now, warned: 0, lost: 0, at: null, atTime: 0, jumps: 0, bumped: 0, trip: null, told: '', of: 0, ticketAt: 0 };
   }
   /** After a restart people come back with what they had, signed by us. They have as long for it as if there had been none: ten minutes for a place in the queue, one for a licence,
       which after the first moments may be somebody else's. Each ticket is good once, or it would be a way past the queue. */
@@ -452,7 +453,7 @@ export class City {
     if (!p || !this.settings.radio) return;
     if (!on) this.over(id);
     p.radio = on;
-    if (on && this.air) this.io.send(id, { t: 'air', licence: this.air.licence });
+    if (on && this.speaker) this.io.send(id, this.speaker);
   }
   /** Wants to speak: one at a time, and only those who drive. */
   talk(id: string) {
@@ -462,7 +463,7 @@ export class City {
     if (until > now) return this.io.send(id, { t: 'quiet', secs: Math.ceil((until - now) / S), ...(until === muted && { mutes: true }) });
     if (this.air || now - p.spoke < T.breath) return this.io.send(id, { t: 'busy' });
     this.air = { id, licence: p.licence, since: now, last: 0, late: 0, pieces: this.settings.moderate ? [] : null, fine: [] };
-    this.tune({ t: 'air', licence: p.licence, ...(this.air.pieces && { fine: true }) });
+    this.tune({ ...this.speaker!, ...(this.air.pieces && { fine: true }) });
   }
   /** An admin wants to, from /admin. Whoever speaks at this moment has to stop, and nobody can mute it. Says how many in the city hear it, or null if another admin speaks or there is no radio. */
   base() {
@@ -486,9 +487,8 @@ export class City {
   /** Has finished, or had to. */
   over(id: string) {
     if (this.air?.id !== id) return;
-    const p = this.people.get(id);
-    if (p) p.spoke = this.io.now();
-    const { licence, since: at, late, pieces, fine } = this.air;
+    const p = this.people.get(id), { licence, since: at, late, pieces, fine } = this.air;
+    if (p) (p.spoke = this.io.now()), (p.late = Math.round(Math.min(T.uneven, Math.max(late, p.late * 0.95)))); // it is the same few again and again, whose computer or line stops for a moment. Once is forgiven after some twenty times
     this.tune({ t: 'air', licence: null, ...(late && { late }) });
     this.air = null;
     if (pieces?.length && licence !== BASE && this.settings.moderate) this.io.spoke?.({ id, licence, at, pieces: fine.length < pieces.length ? pieces : fine }); // a page from before, or a line that was too thin for both
@@ -538,8 +538,9 @@ export class City {
     return this.air?.licence ?? null;
   }
   /** The same for somebody who has just begun to listen. */
-  get speaker(): ToPlayer | null {
-    return this.air && { t: 'air', licence: this.air.licence };
+  get speaker(): (ToPlayer & { t: 'air' }) | null {
+    const late = this.air && this.people.get(this.air.id)?.late;
+    return this.air && { t: 'air', licence: this.air.licence, ...(late && { late }) };
   }
 
   private calm(p: Person) {
