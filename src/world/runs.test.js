@@ -36,3 +36,12 @@ test('what its shadows want does not change what the picture wants', () => {
   }
   assert.deepEqual(drawn(m), [[18, 9]]);
 });
+test('what is far away is drawn with fewer triangles', () => {
+  const m = row();
+  m.parts[4].push([[54, 6, 20], [60, 3, 35]]);
+  const at = (x) => ((Runs.from.x = x), m.intersectsFrustum(sight(0, 600)), drawn(m).at(-1));
+  assert.deepEqual([at(130), at(117), at(100)], [[0, 54], [45, 9], [45, 9]]);
+  assert.deepEqual((m.intersectsFrustum(sight(139, 141)), drawn(m)), [[60, 3]]);
+  Runs.from.x = 115, m.intersectsFrustum(sight(139, 141)), assert.deepEqual(drawn(m), [[54, 6]]);
+  Runs.from.x = 0;
+});
