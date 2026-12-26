@@ -93,14 +93,16 @@ test('every page has the same hour and the same weather, and it rains now and th
   assert.equal(hourAt(Date.UTC(2026, 11, 22, 17)), 17); // seven in the evening in Athens
   assert.equal(hourAt(Date.UTC(2026, 11, 22, 17, 5)), 23); // five minutes later it is night
   assert.equal(hourAt(Date.UTC(2026, 11, 22, 17, 20)), 17);
-  let wet = 0, n = 0, dry = 0, longest = 0;
+  let wet = 0, n = 0, dry = 0, longest = 0, showers = 0;
   for (let t = 0; t < 7 * 86400; t += 10, n++) {
     const { cover, rain } = skyAt(Date.UTC(2026, 11, 22) + t * 1000);
     assert.ok(cover >= 0 && cover <= 1 && rain >= 0 && rain <= 1);
+    if (rain && dry) showers++;
     rain ? (wet++, (dry = 0)) : (longest = Math.max(longest, (dry += 10)));
   }
-  assert.ok(wet / n > 0.1 && wet / n < 0.18, `rains ${wet / n}`);
-  assert.ok(longest < 40 * 60, `${longest / 60} minutes dry`);
+  assert.ok(wet / n > 0.05 && wet / n < 0.09, `rains ${wet / n}`);
+  assert.ok(longest < 70 * 60, `${longest / 60} minutes dry`);
+  assert.ok((wet * 10) / showers > 2 * 60, `${(wet * 10) / showers} seconds of rain at a time`); // seldom, but not just a few drops
 });
 test('the clock is set by whatever came quickest, and never runs backwards', () => {
   let ms = 0, was = 0;
