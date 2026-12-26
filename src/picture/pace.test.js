@@ -90,6 +90,9 @@ test('a strong card behind a slow processor keeps its pixels, however the street
   }
   const slow = { beat: 16.67, most: 1, page: 24, needs: card(10, 12, 18) };
   between(drive({ ...slow, dots: (k) => 9 * k * k }).scale, 0.66, 0.81, 'our own code seems to take most of it, but only because it waits for the card');
+  // as on 26 Dec 2026: an Intel UHD at 1.16 with 24 of 120 ms our own, whose dots are cheap once the street stands
+  const weak = { beat: 16.67, most: 1.35, scale: 1.16, page: 24, needs: card(20, 45, 40), dots: (k) => 4 * k * k };
+  between(drive(weak).scale, 0.49, 0.67, 'a card that takes four times as long as we do waits for nobody');
 });
 
 test('a level that somebody has chosen is drawn with all that belongs to it, and they hear of it once when that is far too slow', () => {

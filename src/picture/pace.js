@@ -112,8 +112,9 @@ export class Pace {
       return void Object.assign(this, { check: { scale, mean: was, sum: 0, n: 0, own: true }, from: null, tried: 0, rest: 12 });
     }
     // The card waits for our own code, and pixels cost next to nothing. On 26 Dec 2026 a third of all strong computers had fewer than they could, some for good: the way down had gained them nothing, and the way up was
-    // taken for the reason when the next street was a fuller one. Our own time alone does not prove it, as a card that is behind can hold that up too: what the pixels cost has to be little as well, also if there were all of them. Nor does this go for phones, where both get hot together
-    const waits = !this.q.slow && dots > 0 && page > Math.min(mean * 0.7, this.goal(1) * 0.8) && dots < mean * 0.1 * Math.min(1, this.scale) ** 2;
+    // taken for the reason when the next street was a fuller one. Our own time alone does not prove it, as a card that is behind can hold that up too: what the pixels cost has to be little as well, also if there were all of them. Nor does this go for phones, where both get hot together.
+    // And it has to be half of the time at least: a laptop with an Intel UHD kept a sixth more pixels than it was asked for at 120 ms a picture, 24 of them our own, as its card is slow with the street and not with what `dots` measures
+    const waits = !this.q.slow && dots > 0 && page > Math.max(mean * 0.5, Math.min(mean * 0.7, this.goal(1) * 0.8)) && dots < mean * 0.1 * Math.min(1, this.scale) ** 2;
     // finer than the level asks for only while hardly any picture comes late, and no step up may make more of them late than before
     if (!waits && (mean > this.goal(this.scale) || late > (this.scale > 1 ? 0.07 : this.tried ? this.before + 0.07 : 1))) this.coarser(mean);
     else this.finer(mean, late, waits);
