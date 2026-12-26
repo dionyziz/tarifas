@@ -41,7 +41,8 @@ export class Traffic extends Flow {
   // ---------------------------------------------------------------- the city's cars
   /** What the city has just said: see game/wire.js. */
   hear({ now, all, gone, fresh, moved }) {
-    const late = delay(this.clock, now);
+    const late = delay(this.clock, now, this.shared ? this.heardOf : now);
+    this.heardOf = now;
     const knew = all && this.shared ? this.byId : new Map(); // after a cut they are mostly the ones we know, and drive on
     if (all) this.byId = new Map();
     if (!this.shared) this.clear(), (this.shared = true), (this.lag = this.late = late);
