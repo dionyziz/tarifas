@@ -21,7 +21,9 @@ jobs:
           - { part: city and picture, files: "{src/!(game),src/cities/*}/*.test.js" }
           - { part: server, files: "{server,lib}/*.test.ts" }
     steps:
-      # It takes half a minute. Once it hung for good, and all that was merged after it had to wait: so there is a limit, and a second try
+      # The repository as main had it a while ago, put there by `image`: git then fetches only what has changed, and not 480 MB. If it is not there or does not come, it fetches everything
+      - &before { uses: actions/cache/restore@v6, with: { path: .git, key: code-, restore-keys: code- }, timeout-minutes: 1, continue-on-error: true }
+      # Without it that takes three quarters of a minute. Once it hung for good, and all that was merged after it had to wait: so there is a limit, and a second try
       - &code { id: code, uses: actions/checkout@v7, with: { persist-credentials: false }, timeout-minutes: 2, continue-on-error: true }
       - &again { if: steps.code.outcome != 'success', uses: actions/checkout@v7, with: { persist-credentials: false }, timeout-minutes: 2 }
       - &node { uses: actions/setup-node@v7, with: { node-version: 24, cache: npm } }
@@ -38,6 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - *before
       - *code
       - *again
       - run: shellcheck deploy/*.sh
@@ -66,6 +69,9 @@ jobs:
           }
           go || { echo '::warning::No image: once more' && go; }
         env: { IMAGE: ghcr.io/christosporios/tarifas }
+      # For the checkouts of the other jobs, whenever something in public/ has changed. This job itself fetches everything: on top of what was saved before, it would grow for ever
+      - { id: public, run: 'echo "tree=$(git rev-parse HEAD:public)" >> "$GITHUB_OUTPUT"' }
+      - { uses: actions/cache/save@v6, with: { path: .git, key: "code-${{ steps.public.outputs.tree }}" }, timeout-minutes: 2, continue-on-error: true }
   passed:
     if: always()
     needs: [test, build]
