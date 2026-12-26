@@ -8,7 +8,7 @@ import { TOUCH } from '../ui/touch.js';
 import { U } from '../world/materials.js';
 import { deck } from './body.js';
 import { compiled, lerp, mesh, skin, sm, stuff, tube, V } from './kit.js';
-import { pack } from './pack.js';
+import { again, pack } from './pack.js';
 
 const W = 0.0857, H = 0.086, D = 0.017; // the packet, in metres: a flat, wide case for two rows of ten. The picture is as wide as it is high, almost
 const LID = 0.0057; // the whole wide face is its lid, this thick. It opens like a book, so the seam runs round the narrow sides and never over the picture
@@ -234,7 +234,7 @@ export class Extras {
     this.cabin.make(on);
     for (const o of this.old) o.visible = !on;
     this.seat.visible = this.all.visible = this.star.visible = on;
-    for (const [m, to, was] of this.dyed) m.color.copy((on ? to : was).color), (m.roughness = (on ? to : was).roughness);
+    for (const [m, to, was] of this.dyed) m.color.copy((on ? to : was).color), (m.roughness = (on ? to : was).roughness), again(m);
   }
   update(dt, { lateral, accel, travel }) {
     const { at, box, seat, cabin } = this, d = Math.min(dt, 0.033), slip = Math.sign(lateral) * Math.max(0, Math.abs(lateral) - 2);

@@ -102,6 +102,14 @@ test('a line that is not even is bridged, and what it needed is remembered for a
   for (let i = 0; i < 12; i++) speak();
   assert.equal(speak().wait, 0.4); // and forget it again
   assert.ok(speak({ 5: 9 }).holes === 1 && speak().wait <= 1.2);
+  for (let i = 0; i < 12; i++) speak();
+  assert.equal(speak().wait, 0.4); // and that is not remembered for longer than the others
+});
+test('whoever is known to come in uneven is waited for from the first word, and nobody after them', () => {
+  const wait = (q, late) => (q.fresh(late), (q.end = 0), +(q.put(0.1, 50).at - 50).toFixed(2)), q = new Queue();
+  assert.deepEqual([wait(q), wait(q, 180), wait(q, 700), wait(q, 9000), wait(q)], [0.4, 0.4, 0.7, 1.2, 0.4]);
+  q.need = 1; // our own line is worse
+  assert.equal(wait(q, 700), 1);
 });
 test('who speaks next waits until the one before has been heard', () => {
   const q = new Queue();

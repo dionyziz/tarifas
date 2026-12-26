@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CENTRE, central, makeHeight, SOUTH } from '../../tools/geo.mjs';
 import { readHeights } from '../../tools/gentle.mjs';
 import { atOnce } from '../breathe.js';
-import { metres, normals } from './heights.js';
+import { coarser, metres, normals } from './heights.js';
 
 test('heights come out of the file in metres', () => {
   assert.deepEqual([...atOnce(metres(Int16Array.of(0, 15, -20)))], [0, 1.5, -2]);
@@ -20,6 +20,16 @@ test('normals made in steps are those that three.js makes in one go', () => {
   g.computeVertexNormals();
   const three = g.attributes.normal.array;
   atOnce(normals(at, lists)).forEach((v, k) => assert.ok(Math.abs(v - three[k]) < 1e-6, `${k}: ${v}, ${three[k]}`));
+});
+
+test('a coarser ground has its corners on the real one, covers the same square and says how far off it is', () => {
+  const nx = 15, first = 1 * nx + 2, at = (y) => Float32Array.from({ length: nx * nx * 3 }, (_, k) => (k % 3 === 1 ? y(Math.floor(k / 3) % nx, Math.floor(k / 3 / nx)) : 0)), plane = (x, z) => 3 * x - 2 * z, near = (a, b) => assert.ok(Math.abs(a - b) < 1e-4, `${a}, ${b}`);
+  const covers = (idx) => { const p = [...idx].map((k) => [(k % nx) - 2, Math.floor(k / nx) - 1]); let area = 0; for (let k = 0; k < p.length; k += 3) { const [a, b, c] = p.slice(k, k + 3), one = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]); assert.ok(one > 0, 'they all look up'), (area += one / 2); } return [idx.length / 3, area, Math.max(...p.map(([x]) => x)), Math.max(...p.map(([, z]) => z))]; };
+  const flat = coarser(at(plane), first, nx, 12, 10, 5), hill = at((x, z) => plane(x, z) + (x === 6 && z === 4 ? 7 : 0)); // none of the points that stay
+  assert.deepEqual(covers(flat.idx), [12, 120, 12, 10]), near(flat.off, 0);
+  near(coarser(hill, first, nx, 12, 10, 5).off, 7);
+  const coast = coarser(at((x, z) => (x === 14 ? -50 : plane(x, z))), first, nx, 12, 10, 5, (k) => k % nx > 6); // the sea begins in the middle
+  assert.deepEqual(covers(coast.idx), [4, 50, 5, 10]), near(coast.off, 0);
 });
 
 test('there is no step in the ground where one map takes over from the other', () => {

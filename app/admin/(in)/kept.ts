@@ -32,5 +32,5 @@ export const soon = kept(sofar), arrived = kept(came), again = kept(cohorts), we
 /** What the rail says beside its names. The cities are asked each time, the day's numbers at most once a minute. */
 export async function glance(): Promise<Glance> {
   const [all, { now }] = await Promise.all([towns(), soon()]);
-  return { towns: all.list, players: now.players, paid: now.paid, heed: (await heed(all)).length };
+  return { towns: all.list, players: now.players, paid: now.paid, heed: (await heed(all)).length, at: Date.now() };
 }

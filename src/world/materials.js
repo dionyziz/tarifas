@@ -1189,7 +1189,7 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
           normal = normalize((viewMatrix * vec4(o.x, 1., o.y, 0.)).xyz);
         } else if (uKind == 1 || uKind == 2) totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .74, .42) * uNight * (uKind == 1 ? 1.1 - .035 * vM.y : vGlow); // floodlit after dark`);
   }, { relief });
-  const metal = lit('bark', new THREE.MeshStandardMaterial({ color: 0x5f6568, roughness: 0.5, metalness: 0.6, vertexColors: true }), thinner(STAYS), { relief: [METAL, 0.5, 0.16, 0.45] });
+  const metal = lit('bark', new THREE.MeshStandardMaterial({ color: LOOK.metal || 0x5f6568, roughness: 0.5, metalness: 0.6, vertexColors: true }), thinner(STAYS), { relief: [METAL, 0.5, 0.16, 0.45] });
 
   // scooters: paint, rubber and chrome told apart by brightness
   const glossy = (edge) => lit('gloss', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.1 }), (s) => {

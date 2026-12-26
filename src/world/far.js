@@ -3,8 +3,11 @@
 import { LEAN } from '../level.js';
 import { breathe } from '../breathe.js';
 import { load } from '../files.js';
+import { inside, REAR, STRIDE } from './lod.js';
 
 const CLOSE = 1.4, AWAY = 1.8; // times as far as one sees all houses: from there on those round the map are asked for, and there they are let go again
+const FEW = 0.065; // share of a square's houses: where no more than these are drawn, they are drawn together with those of all other squares like it, see `few`
+const LARGEST = 60; // metres from the middle of a house to its furthest corner
 const AT_ONCE = 6; // files on their way, the nearest first
 const SHARES = [0.18, 0.5, 1]; // of the houses of a square: in the first file, in the first two, in all three
 /** How many of n houses the files have, up to that one. */
@@ -55,7 +58,7 @@ export function quarters(A, B) {
 export class Far {
   /** show(s): makes a square seen, out of the numbers s.A and s.B of s.have houses. get: reads a file. */
   constructor(show, get = (f) => load(`pieces/far/${f}.bin`)) {
-    Object.assign(this, { show, get, squares: [], busy: 0, calm: false }); // calm: somebody drives, and nothing more important is on its way
+    Object.assign(this, { show, get, squares: [], busy: 0, calm: false, few: [], news: 0 }); // calm: somebody drives, and nothing more important is on its way. few: the squares far away, on a phone: s.many of each, out of s.first. news: grows when that changes
     this.onMissed = () => {}; // (why)
     this.onMore = () => {};
     this.onGone = () => {}; // (square)
@@ -82,6 +85,7 @@ export class Far {
   leave(squares) {
     for (const s of squares) (s.none = true), this.onGone(s);
     this.squares = this.squares.filter((s) => !squares.includes(s));
+    this.few = this.few.filter((s) => !squares.includes(s)), this.news++;
   }
   make(s) {
     const have = s.files.reduce((n, f) => n + f.length, 0) / 8, A = new Float32Array(have * 4), B = new Float32Array(have * 4);
@@ -91,23 +95,28 @@ export class Far {
       (B[k] = f[q + 4]), (B[k + 1] = f[q + 5]), (B[k + 2] = f[q + 6]), (B[k + 3] = f[q + 7]);
     }
     Object.assign(s, { have, A, B });
+    if (LEAN) s.first = [A, B].map((a) => a.slice(0, Math.ceil(s.n * FEW) * 4)), (s.many = 0);
     this.show(s);
     s.A = s.B = null;
   }
   /** How many houses of each square one sees from there. full: metres up to which it is all of them. */
   look(x, z, full) {
     let left = 2; // to be made smaller: one after the other is soon enough
+    this.few = [];
+    this.news++;
     for (const s of this.squares) s.d = Math.hypot(s.x - x, s.z - z) - s.r;
     for (const s of this.squares.sort((a, b) => a.d - b.d)) {
       const share = Math.min(1, full / Math.max(1, s.d)), n = Math.ceil(s.n * (LEAN ? Math.max(0.03, share ** 2) : Math.max(SHARES[0], share))), last = s.files.length - 1;
       if (s.late && s.d > full * CLOSE) {
         if (s.g) s.g.instanceCount = 0;
-        if (s.g && s.d > full * AWAY) this.onGone(s), Object.assign(s, { files: [], have: 0, g: null });
+        if (s.g && s.d > full * AWAY) this.onGone(s), Object.assign(s, { files: [], have: 0, g: null, first: null });
         continue;
       }
       if (n > s.have) void this.more(s);
       else if (last > 0 && left && n < 0.8 * upTo(s.n, last - 1)) s.files.pop(), this.make(s), left--;
-      if (s.g) s.g.instanceCount = Math.min(n, s.have);
+      s.many = LEAN && s.first && n <= s.n * FEW ? Math.min(n, s.have) : 0;
+      if (s.many) this.few.push(s);
+      if (s.g) s.g.instanceCount = s.many ? 0 : Math.min(n, s.have);
     }
   }
   async more(s) {
@@ -124,5 +133,39 @@ export class Far {
     }
     s.coming = false;
     this.busy--;
+  }
+}
+
+/** The squares far away, with a few houses of each: all that are in the picture in one mesh, and not one for every square. For the list of Lods in city.js, see `Sight` in lod.js. */
+export class Afar {
+  /** put(A, B): makes a mesh of these numbers, which will change. drop(mesh): takes it away again. */
+  constructor(far, put, drop) {
+    Object.assign(this, { far, put, drop, room: 0, mesh: null, news: 0 });
+  }
+  update() {}
+  sort([front], moved) {
+    const { few, news } = this.far;
+    if (!moved && news === this.news) return;
+    this.news = news;
+    const most = few.reduce((n, s) => n + s.many, 0);
+    if (most > this.room) {
+      if (this.mesh) this.drop(this.mesh);
+      this.room = Math.ceil(most * 1.5);
+      this.mesh = this.put(new Float32Array(this.room * 4), new Float32Array(this.room * 4));
+    }
+    if (!this.mesh) return;
+    const { iA, iB } = this.mesh.geometry.attributes;
+    let n = 0;
+    for (const s of few) {
+      if (inside(front, s.x, s.z) < -s.r - STRIDE - LARGEST) continue;
+      iA.array.set(s.first[0].subarray(0, s.many * 4), n * 4), iB.array.set(s.first[1].subarray(0, s.many * 4), n * 4);
+      n += s.many;
+    }
+    this.mesh.geometry.instanceCount = n;
+    for (const a of [iA, iB]) a.clearUpdateRanges(), a.addUpdateRange(0, n * 4), (a.needsUpdate = n > 0);
+  }
+  /** The mirror does not see as far as that. */
+  show(which) {
+    if (this.mesh) this.mesh.visible = which !== REAR && this.mesh.geometry.instanceCount > 0;
   }
 }

@@ -206,11 +206,13 @@ function fan(top, count, seed) {
   return out.finish();
 }
 
+const DARK = [0.72, 0.8, 0.74]; // over the green of the picture of leaves, as the three below
 const BROWN = [1.35, 0.6, 0.75], OCHRE = [2.05, 0.98, 0.75], PALE = [1.15, 1, 0.8]; // over the green of the picture of leaves
 const TWIG = [0.11, 0.087, 0.061], LAST = [[0.1, 0.052, 0.02], [0.2, 0.12, 0.035], [0.14, 0.08, 0.025]];
 /** Nine species: bitter orange, mulberry, Aleppo pine, cypress, palm, the tall planes of the avenues, the oleanders on their medians, and what old gardens have. Each has its crown in two forms, `near` and `far`, see Both. fine: see crown().
-    bare: it is winter. The mulberries have lost nearly all of their leaves, those of the planes are brown and half of them are gone; the others are evergreen. */
-export function treeKinds(fine, bare = false) {
+    bare: it is winter. The mulberries have lost nearly all of their leaves, those of the planes are brown and half of them are gone; the others are evergreen.
+    privet: the city has no fan palms, the ninth is what stands along its streets instead (`privet` in src/cities/<id>/look.js). */
+export function treeKinds(fine, bare = false, privet = false) {
   const pine = [[0, 6.6, 0, 1.9, 0.62], [1.3, 5.7, 0.6, 1.5, 0.6], [-1.2, 5.9, -0.7, 1.5, 0.6], [0.2, 7.6, -0.2, 1.3, 0.7]];
   const mul = [[0, 4.9, 0, 2.0, 0.85], [1.2, 4.3, 0.4, 1.4], [-1.1, 4.4, 0.6, 1.4], [0.1, 4.3, -1.2, 1.4]];
   // nerantzia: a dense round head on a short trunk, whitewashed up to the waist
@@ -218,6 +220,7 @@ export function treeKinds(fine, bare = false) {
   // plane: a high, broad head that shades half the street, clear of the buses below
   const tall = [[0, 7.0, 0, 2.2, 0.85], [1.5, 6.3, 0.5, 1.6, 0.85], [-1.4, 6.5, 0.7, 1.6, 0.85], [0.2, 6.2, -1.5, 1.55, 0.85], [-0.2, 8.4, 0.1, 1.6, 0.85]];
   const thick = [[0, 3.1, 0, 2.7, 1.1], [2, 2.2, 0.7, 2, 1.05], [-1.9, 2.4, -0.8, 2.1, 1.05], [0.4, 5.3, -0.4, 1.9, 0.9], [-0.6, 1.5, 1.7, 1.7, 0.9]];
+  const green = [[0, 4.5, 0, 1.75, 1.05], [0.85, 3.9, 0.45, 1.3], [-0.85, 4.05, -0.4, 1.35], [-0.1, 3.8, 0.95, 1.15], [0.1, 5.7, -0.1, 1.25, 0.95]];
   const bush = [[0, 0.62, 0, 0.62, 1.05], [0.38, 0.46, 0.2, 0.48, 1], [-0.34, 0.48, -0.22, 0.5, 1], [0.05, 1.05, 0.05, 0.42, 1]];
   return [
     { leaf: 0, ...crown(ner, [190, 30], [0.36, 0.65], 5, { pick: 0, pull: 0.6, fruit: [26, 18], fine }), wood: [
@@ -233,6 +236,8 @@ export function treeKinds(fine, bare = false) {
     { leaf: 1, ...crown(bush, [90, 16], [0.26, 0.47], 17, { pick: 1, pull: 1, fruit: [34, 0], ripe: [0.9, 0.36, 0.46], thick: 0.032 }) }, // its stems are never seen
     // laurel, holm oak and whatever else has grown together: leaves from the ground up, for the edges of old gardens
     { leaf: 1, ...crown(thick, [330, 40], [0.62, 1.58], 19, { pick: 0.7, pull: 0.8 }) },
+    // privet: evergreen, dense and dark, cut so that one can walk below it
+    privet ? { leaf: 1, ...crown(green, [330, 38], [0.42, 0.92], 29, { pick: 0.4, pull: 0.9, hues: [[100, DARK]] }), wood: [limb(0, 0, 0, 0.05, 2.5, 0.03, 0.15, 0.11, 0x6a6156), limb(0.05, 2.4, 0.03, 0.8, 4, 0.4, 0.08, 0.03, 0x6a6156), limb(0.05, 2.4, 0.03, -0.75, 4.1, -0.4, 0.08, 0.03, 0x6a6156), limb(0.05, 2.4, 0.03, 0, 5, 0, 0.08, 0.03, 0x6a6156)] } :
     // the Washington palms of the National Garden, planted in 1842 and over twenty metres tall by now
     { leaf: 2, ...fan(21, 46, 21), wood: [limb(0, 0, 0, 0.1, 9, 0.05, 0.38, 0.23, 0x6f5f4c), limb(0.1, 9, 0.05, 0, 20.6, 0, 0.23, 0.16, 0x75644f), limb(0, 18.3, 0, 0, 20.5, 0, 0.42, 0.6, 0x8a7550)] },
   ].map((t) => ({
@@ -249,7 +254,19 @@ const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y,
 const plain = (g) => g.setAttribute('color', new THREE.Uint8BufferAttribute(new Uint8Array(g.attributes.position.count * 3).fill(255), 3, true));
 
 /** Lamp: arm reaches along +x over the road. */
-export function lampGeometry() {
+/** A tube through some points [along, up], with a radius at each. flat: how much thinner it is across the arm of a traffic light, which is drawn out to its length. */
+const tube = (points, sides, flat = 0) => mergeGeometries(points.slice(1).map(([x1, y1, r1], k) => {
+  const [x0, y0, r0] = points[k], g = new THREE.CylinderGeometry(r1, r0, Math.hypot(x1 - x0, y1 - y0) * 1.03, sides, 1, true).rotateZ(Math.atan2(x0 - x1, y1 - y0)), p = g.attributes.position;
+  if (flat) for (let i = 0; i < p.count; i++) { const t = p.getY(i) * (y1 - y0) + p.getX(i) * (x1 - x0) > 0 ? 1 : -1, x = (t * (x1 - x0)) / 2; p.setX(i, x + (p.getX(i) - x) * flat); }
+  return g.translate((x0 + x1) / 2, (y0 + y1) / 2, 0);
+}));
+
+/** bent: pipes that bend over the road, as they are in Thessaloniki, and not an arm on a post. */
+export function lampGeometry(bent = false) {
+  if (bent) {
+    const pole = tube([[0, 0, 0.085], [0, 6.25, 0.055], [0.1, 6.7, 0.05], [0.42, 7.02, 0.045], [0.9, 7.17, 0.04], [1.6, 7.22, 0.035]], 7), short = tube([[0, 6.4, 0.04], [-0.12, 6.75, 0.036], [-0.4, 6.95, 0.032]], 5);
+    return { metal: plain(mergeGeometries([pole, short, box(0.66, 0.07, 0.2, 1.8, 7.21, 0)])), head: box(0.5, 0.03, 0.16, 1.82, 7.165, 0) };
+  }
   const pole = new THREE.CylinderGeometry(0.05, 0.085, 7, 8).translate(0, 3.5, 0);
   const arm = new THREE.CylinderGeometry(0.035, 0.045, 1.7, 6).rotateZ(-Math.PI / 2 + 0.16).translate(0.8, 7.1, 0);
   return { metal: plain(mergeGeometries([pole, arm, box(0.62, 0.1, 0.24, 1.8, 7.22, 0)])), head: box(0.5, 0.03, 0.18, 1.8, 7.155, 0) };
@@ -263,7 +280,7 @@ export function bracketGeometry() {
 
 /** Traffic lights facing +x (towards arriving drivers), in the grey and dark green of Athens. The arm reaches one metre along +z and is
     stretched to its length; the head on it is the same as the one on the post, `lift` metres higher. */
-export function signalGeometry() {
+export function signalGeometry(bent = false) {
   const coloured = (g, colour) => {
     const c = new THREE.Color(colour);
     if (g.index) g = g.toNonIndexed();
@@ -284,8 +301,10 @@ export function signalGeometry() {
   const lens = (y) => new THREE.CircleGeometry(0.125, 16).rotateY(Math.PI / 2).translate(X + 0.108, y, 0);
   return {
     post: plain(mergeGeometries([new THREE.CylinderGeometry(0.052, 0.06, 3.48, 8).translate(0, 1.74, 0), new THREE.CylinderGeometry(0.085, 0.1, 0.3, 8).translate(0, 0.15, 0)])),
-    mast: plain(mergeGeometries([new THREE.CylinderGeometry(0.075, 0.105, 5.9, 8).translate(0, 2.95, 0), new THREE.CylinderGeometry(0.13, 0.15, 0.35, 8).translate(0, 0.17, 0)])),
-    arm: plain(new THREE.CylinderGeometry(0.045, 0.065, 1, 7).rotateX(Math.PI / 2).translate(0, 5.72, 0.5)),
+    mast: plain(mergeGeometries([bent ? new THREE.CylinderGeometry(0.075, 0.1, 4.75, 8).translate(0, 2.375, 0) : new THREE.CylinderGeometry(0.075, 0.105, 5.9, 8).translate(0, 2.95, 0), new THREE.CylinderGeometry(0.13, 0.15, 0.35, 8).translate(0, 0.17, 0)])),
+    arm: plain(bent
+      ? tube([[0, 4.7, 0.075], [0.022, 5.1, 0.072], [0.085, 5.42, 0.07], [0.19, 5.64, 0.066], [0.32, 5.72, 0.062], [1, 5.72, 0.048]], 7, 0.22).rotateY(-Math.PI / 2)
+      : new THREE.CylinderGeometry(0.045, 0.065, 1, 7).rotateX(Math.PI / 2).translate(0, 5.72, 0.5)),
     head: mergeGeometries([
       coloured(box(0.18, 0.94, 0.33, X, 2.95, 0), GREEN), coloured(box(0.01, 0.9, 0.29, X + 0.093, 2.95, 0), BLACK),
       ...[2.52, 3.38].map((y) => coloured(box(X, 0.05, 0.06, X / 2, y, 0), 0x5f6568)), ...Y.flatMap(hood),

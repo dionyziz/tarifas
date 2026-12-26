@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { Desk } from '@/src/game/desk.js';
 import type { BASE } from '@/src/game/wire.js';
+import { onAsked, plays } from './hears';
 import { Who } from './player';
 
 type Now = { on: boolean; up: boolean; silent: boolean; opening: boolean; asking: boolean; theirs: number | typeof BASE | null; why?: string; mine: number | false; ears: number; note: string };
@@ -22,6 +23,7 @@ export function Listen({ cities }: { cities: { id: string; name: string }[] }) {
   const [city, be] = useState<string | null>(null), go = useRef(false); // go: it was on in the city before, so it is in this one
   useEffect(() => be(cities.find((c) => c.id === localStorage.getItem(AT))?.id || cities[0].id), [cities]); // not before the page is there: the server does not know
   const move = (to: string, on: boolean) => ((go.current = on), localStorage.setItem(AT, to), be(to));
+  useEffect(() => onAsked((c) => void (c && c !== city && move(c, true)))); // from a button on the page. The one for the city that is on is heard below
   return city && <Air key={city} city={city} go={go}>{(on) => cities.length > 1 && <select aria-label="Ο ασύρματος ποιας πόλης" value={city} onChange={(e) => move(e.target.value, on)}>{cities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}</Air>;
 }
 function Air({ city, go, children }: { city: string; go: { current: boolean }; children: (on: boolean) => React.ReactNode }) {
@@ -31,7 +33,7 @@ function Air({ city, go, children }: { city: string; go: { current: boolean }; c
     void import('@/src/game/desk.js').then(({ Desk }) => { // not above: it wants the address of the page, and the server has none
       if (left) return;
       const l = (set.current ??= new Desk(voice, city)) as Desk & Now;
-      l.show = () => (tell({ on: l.on, up: l.up, silent: l.silent, opening: l.opening, asking: l.asking, theirs: l.theirs, why: l.why, mine: l.mine, ears: l.ears, note: l.note }), typeof l.theirs === 'number' && keep(l.theirs));
+      l.show = () => (tell({ on: l.on, up: l.up, silent: l.silent, opening: l.opening, asking: l.asking, theirs: l.theirs, why: l.why, mine: l.mine, ears: l.ears, note: l.note }), typeof l.theirs === 'number' && keep(l.theirs), plays(l.on ? city : ''));
       l.gone = () => router.refresh(); // somebody has switched it off
       if (go.current) (go.current = false), void l.turn(true);
       else l.back();
@@ -51,8 +53,10 @@ function Air({ city, go, children }: { city: string; go: { current: boolean }; c
     addEventListener('keydown', key), addEventListener('keyup', up);
     addEventListener('click', wake, true), addEventListener('keydown', wake, true);
     addEventListener('pagehide', leave);
+    const deaf = onAsked((c) => void ((!c || c === city) && set.current?.turn(!!c)));
     return () => {
       left = true;
+      deaf();
       removeEventListener('blur', let_go);
       removeEventListener('keydown', key), removeEventListener('keyup', up);
       removeEventListener('click', wake, true), removeEventListener('keydown', wake, true);
