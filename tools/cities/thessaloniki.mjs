@@ -214,8 +214,19 @@ export default {
     ['Αερολιμένας Μακεδονία', '', 'στο αεροδρόμιο', 'the airport', at(2950, 11920), at(2947, 11904)],
   ],
   tall: /^(Λεωφόρος Στρατού|Στρατού|Εθνικής Αμύνης|Βασιλέως Γεωργίου Α΄?|Βασιλίσσης Όλγας|Μεγάλου Αλεξάνδρου|Δεσπεραί|Ανθέων|Αγγελάκη|Τρίτης Σεπτεμβρίου|Γ' Σεπτεμβρίου)$/,
-  /** Colder winters than in Athens: mostly trees that lose their leaves, bitter oranges in some small streets, hardly a palm. See tools/streets.mjs and tools/chunk-worker.mjs. */
-  trees: { avenue: [0.6, 0.98], main: [0.35, 0.86], small: [0.12, 0.76], single: [0.45, 0.94], grove: [0.32, 0.42, 0.425, 0.72, 0.74] },
+  /** Colder winters than in Athens: of the 45,000 trees in the streets most lose their leaves, and only 1,350 are bitter oranges. slim: where a crown has no room before the balconies, a privet (kind 8 here).
+      See tools/streets.mjs and tools/chunk-worker.mjs, and `trees` in src/cities/thessaloniki/ground.js. */
+  trees: { avenue: [0.6, 1], main: [0.35, 0.98], small: [0.12, 0.96], single: [0.45, 0.98], grove: [0.32, 0.42, 0.425, 0.72, 0.74], slim: 8 },
+  /** Rows of trees that somebody has drawn as a line are planted: 62 km of them. */
+  rows: true,
+  /** Streets with a tree every few metres on both sides, as on photos of 2026. */
+  leafy: /^(Εγνατία|Ιωάννη Τσιμισκή|Εθνικής Αμύνης|Παύλου Μελά|Αγίας Σοφίας|Στρατού|Κωνσταντίνου Καραμανλή|Αλεξάνδρου Παπαναστασίου|Βασιλίσσης Όλγας)$/,
+  /** Dark and dense in every season: privets. */
+  evergreen: /^Εγνατία$/,
+  /** Main streets that ran along one side of their gap, with a metre of pavement there and nine across from it: they go to the middle as the small ones do (tools/middle.mjs). Two carriageways with an island between them stay. */
+  central: (name, one) => (one
+    ? /^(Ιωάννη Τσιμισκή|Βασιλίσσης Όλγας|Δελφών)$/
+    : /^(Εγνατία|Αλεξάνδρου Παπαναστασίου|Παπάφη|Ελευθερίου Βενιζέλου|Πόντου|Ακροπόλεως|Κλαυθμώνος|Αγίας Σοφίας|Βασιλέως Γεωργίου|Πασαλίδη|Ολυμπιάδος|Στρατού|Κασσάνδρου|Περικλέους|Γεωργίου Παπανδρέου|28ης Οκτωβρίου|Καλλιθέας|Ανδρέα Παπανδρέου|Μεταμορφώσεως|Γρηγορίου Λαμπράκη|Μαρμαρά|Καυκάσου|Γρηγορίου Κολωνιάρη)$/).test(name),
   treeless: /^(Νίκης|Μητροπολίτου Ιωσήφ|Καλαποθάκη|Πλατεία Αριστοτέλους)$/,
   /** The map has 19 kiosks in all: tools/kiosks.mjs puts more where there is room. */
   kiosks: { many: 110, apart: (x, z) => 170 + 0.07 * Math.hypot(x - 400, z + 100) },
