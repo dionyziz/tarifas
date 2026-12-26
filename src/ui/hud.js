@@ -8,6 +8,7 @@ import { signed } from '../game/doors.js';
 import { PAGE } from '../game/follow.js';
 import { brief } from '../game/onair.js';
 import { pageOf } from '../game/updates.js';
+import { APPLE } from '../level.js';
 
 export const FONT = 'Commissioner, "Helvetica Neue", Arial, sans-serif'; // --text of style.css
 const BROKEN = {
@@ -439,9 +440,12 @@ export function chart(g, nav, { x, z, k }, [W, H], { sea, known = [], shut = [],
   // where they have driven, as far as the last passenger who paid
   g.strokeStyle = '#c8261b';
   g.lineWidth = Math.max(2.4, Math.min(4.5, k * 7));
-  g.beginPath();
-  for (const e of known) if (e && seen(e)) e.pts.forEach(([a, b], i) => (i ? g.lineTo(X(a), Z(b)) : g.moveTo(X(a), Z(b))));
-  g.stroke();
+  for (const e of known) {
+    if (!e || !seen(e)) continue;
+    g.beginPath(); // for each street: a line with thousands of corners has stopped Safari (WebKit bug 231157)
+    e.pts.forEach(([a, b], i) => (i ? g.lineTo(X(a), Z(b)) : g.moveTo(X(a), Z(b))));
+    g.stroke();
+  }
   // closed streets, as they are on a real one: red and white, with the reason
   for (const o of shut) for (const [ink, dash, more] of [['#b3261e', [], 3], ['#fff', [7, 9], 0]]) {
     g.beginPath();
@@ -533,6 +537,9 @@ export const PLATE = CITY.poster ?? { cab: '#ffc400', ink: '#16150f' };
 const TOLD = '#1b3f94', PEN = '#1d3fae', TAP = 7, FINGER = 24; // what is written on it, and in pixels: how far a tap may slip, and how exact it is
 /** Pixels to a metre: nobody can take the map further away than that. All of it fits on a screen then. */
 export const LEAST = 0.02;
+/** Computers and iPhones draw it without the graphics card (that is what the word does): all the streets at once can stop an Intel card for seconds, and then Windows takes the picture of the game away. On 25 Dec 2026 that had
+    happened just after the map was opened in 10 of 11 cases, and a day later on iPhones in 4 of 5. Their browser draws every canvas and the game in one process, so what stops that takes the game's graphics too. */
+const WITHOUT = { willReadFrequently: !TOUCH || APPLE };
 /** A fold-out paper map. It shows where the others are, and the two ends of a ride. Where you are it says only once, when a shift begins.
     from: { x, z, el }, mark: { x, z, el } where the passenger goes, here: { x, z, h } you, as long as the first page is open. */
 export class PaperMap {
@@ -542,8 +549,7 @@ export class PaperMap {
     this.pieces = pieces; // who has the whole map, as the one in /admin does, has none
     this.car = car;
     this.c = el('canvas', 'map');
-    // Computers draw it without the graphics card (that is what the word does): all the streets at once can stop an Intel card for seconds, and then Windows takes the picture of the game away. On 25 Dec 2026 that had happened just after the map was opened in 10 of 11 cases
-    this.g = this.c.getContext('2d', { willReadFrequently: !TOUCH });
+    this.g = this.c.getContext('2d', WITHOUT);
     this.spot = el('div', 'spot', '<p></p><b></b><p></p><button>Πάμε</button>');
     this.spot.setAttribute('role', 'dialog');
     this.shut = el('button', 'fold', `✕ Κλείσιμο${cap('b', 'M')}`);
@@ -820,7 +826,7 @@ export class PaperMap {
     const { paper } = (this.paper ??= document.createElement('canvas'), this);
     paper.width = this.c.width;
     paper.height = this.c.height;
-    paper.getContext('2d', { willReadFrequently: !TOUCH }).drawImage(this.c, 0, 0);
+    paper.getContext('2d', WITHOUT).drawImage(this.c, 0, 0);
     this.drawn = { x, z, k };
     void this.fetch(this.view).then((more) => more && this.open && this.draw());
     this.cost = performance.now() - began;
