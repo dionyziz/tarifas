@@ -1,6 +1,7 @@
 // Streams 250 m chunks of the city around the player.
 import * as THREE from 'three';
 import { CITY } from '#here';
+import { LOOK } from '#look';
 import { beforeRings, casts, CLOSE, MIDDLE, WIDE } from './rings.js';
 import { X0, Z0, CHUNK, CELL, CENTRE, COAST, SOUTH, WHOLE, central, makeHeight, Hash, behind, TINTS, yard } from '../../tools/geo.mjs';
 import { treeKinds, lampGeometry, bracketGeometry, signalGeometry, distantScooter, tombGeometry } from './props.js';
@@ -68,10 +69,10 @@ export class City {
     this.moment = moment; // the time of the year is that of this moment, for as long as the page is open
     this.chunks = new Map();
     this.ready = [];
-    this.trees = treeKinds(!this.q.close, bare(moment)); // four times the triangles for round fruit
-    this.lamp = lampGeometry();
+    this.trees = treeKinds(!this.q.close, bare(moment), LOOK.privet); // four times the triangles for round fruit
+    this.lamp = lampGeometry(LOOK.bent);
     this.bracket = bracketGeometry();
-    this.signal = signalGeometry();
+    this.signal = signalGeometry(LOOK.bent);
     this.scooter = distantScooter();
     const close = this.q.close || 62 * KEEN;
     this.treeLods = this.trees.map((t) => new Lod(scene, [[t.near, close, 420]], this.m.leaves[t.leaf], {}, this.m.leafShades[t.leaf]));
