@@ -1,4 +1,5 @@
 // How much detail this machine gets. Decided once, before anything loads.
+import { GOING, goOn } from './going.js';
 import { TOUCH } from './ui/touch.js';
 
 export const LEVELS = {
@@ -183,7 +184,7 @@ export const LEAN = SMALL || LEVEL === 'low';
 /** Cars as they really are (actors/models.js). ?cars=0: the ones from before. Or only some of them: ?cars=golf4,yaris. Their one shader has the number plates and badges in it, so whoever goes without those has the cars of before. */
 export const REAL_CARS = PLATES ? (search.get('cars') || '1').replace(/^0$/, '') : '';
 
-const AGAIN = 'tarifas-again', GOING = 'tarifas-going';
+const AGAIN = 'tarifas-again';
 const once = (key) => {
   try {
     const was = sessionStorage.getItem(key);
@@ -200,8 +201,8 @@ export const goesOn = !!once(GOING);
 export function restart(why = 'card', going = false) {
   try {
     sessionStorage.setItem(AGAIN, why);
-    if (going) sessionStorage.setItem(GOING, 1);
   } catch {}
+  if (going) goOn();
   location.reload();
 }
 
