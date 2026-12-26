@@ -69,9 +69,9 @@ export class Pace {
     return true;
   }
 
-  /** ms: since the last picture was drawn, page: how many of them our own code takes, dots: how many the card takes for what is worked out for every pixel once the street stands (picture/timer.js), 0 where nobody knows.
+  /** ms: since the last picture was drawn, page: how many of them our own code takes, drives: they are at the wheel, dots: how many the card takes for what is worked out for every pixel once the street stands (picture/timer.js), 0 where nobody knows.
       Judged every 0.7 s by all but the slowest tenth, so that a hitch costs nothing. */
-  adapt(ms, page = 0, dots = 0) {
+  adapt(ms, page = 0, drives = true, dots = 0) {
     if (ms > 1000) return this.forget();
     this.times.push(ms);
     if ((this.span += ms) < 700) return;
@@ -97,7 +97,7 @@ export class Pace {
     this.hard = Math.max(0, this.hard + (mean > (this.q.slow ? 50 : 40) ? 1 : -1));
     if (this.hard === 30) this.held ? this.on.warn?.() : this.on.lower(), (this.proves = false), (this.spare = NaN);
     const late = t.filter((x) => x > this.screen * this.every * 1.4).length / t.length;
-    if (!this.held) this.weigh(mean, late, page);
+    if (drives && !this.held) this.weigh(mean, late, page); // a cab that stands behind the menu says little about a street that goes by
     if (this.turns(late)) return;
     // The card waits for our own code, and pixels cost next to nothing. On 26 Dec 2026 a third of all strong computers had fewer than they could, some for good: the way down had gained them nothing, and the way up was
     // taken for the reason when the next street was a fuller one. Our own time alone does not prove it, as a card that is behind can hold that up too: what the pixels cost has to be little as well, also if there were all of them. Nor does this go for phones, where both get hot together

@@ -6,7 +6,7 @@ import { FAR } from '../cities/athens/gone.js';
 import { LOW } from '../cities/athens/known.js';
 
 const raw = readFileSync(new URL('../../public/map/far.bin', import.meta.url)), all = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2), read = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')), groups = read('../../public/map/far.json');
-const { famous, houses } = await import('../../tools/pieces.mjs'), { Far } = await import('./far.js'), { Landmarks } = await import('./landmarks.js');
+const { famous, houses } = await import('../../tools/pieces.mjs'), { Far, quarters } = await import('./far.js'), { Landmarks } = await import('./landmarks.js');
 
 const files = houses(all, groups), bytes = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
 const settle = async (far, see) => { for (let k = 0; k < 40; k++) see(), await new Promise((go) => setTimeout(go)); };
@@ -27,6 +27,23 @@ test('with all its files a square has the same houses as the map, the largest fi
     for (let i = from; i < from + count; i++) if (!FAR.includes(i)) due.push([...all.subarray(i * 8, i * 8 + 8)].with(5, high.get(i) ?? all[i * 8 + 5]));
     assert.ok(got.every((b, i) => !i || size(b) <= size(got[i - 1])), `square ${k}`);
     assert.deepEqual(got.map(String).sort(), due.map(String).sort());
+  }
+});
+
+test('in four, a square has the same houses, and as many of the largest', async () => {
+  const { far, seen } = await start();
+  far.calm = true;
+  await settle(far, () => far.look(0, 0, 1e5));
+  for (const [A, B] of [...seen.values()].filter(([A]) => A.length > 2000).slice(0, 5)) {
+    const parts = quarters(A, B), n = A.length / 4, row = (a, b, i) => [...a.subarray(i * 4, i * 4 + 4), ...b.subarray(i * 4, i * 4 + 4)].join();
+    assert.equal(parts.length, 4);
+    for (const most of [0, 1, Math.floor(n / 7), n - 1, n]) {
+      const got = parts.flatMap((p) => Array.from({ length: p.upTo(most) }, (_, i) => row(p.A, p.B, i))), due = Array.from({ length: most }, (_, i) => row(A, B, i));
+      assert.deepEqual(got.sort(), due.sort());
+    }
+    for (const { A: a, B: b, ball: [x, y, z, r] } of parts) for (let i = 0; i < a.length; i += 4) for (const up of [-0.5, b[i + 1] / 10 - 0.5]) {
+      assert.ok(Math.hypot(a[i] / 5 - x, b[i + 2] / 10 + up - y, a[i + 1] / 5 - z) + Math.hypot(a[i + 2], a[i + 3]) / 20 < r * 1.45 && Math.hypot(a[i] / 5 - x, b[i + 2] / 10 + up - y, a[i + 1] / 5 - z) <= r + 1e-3, 'a house outside its ball');
+    }
   }
 });
 

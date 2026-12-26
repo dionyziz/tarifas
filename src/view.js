@@ -550,11 +550,11 @@ export class View {
   due(now) {
     return this.pace.due(now);
   }
-  /** ms: since the last one, page: how many of them our own code takes. */
-  adapt(ms, page) {
+  /** ms: since the last one, page: how many of them our own code takes, drives: they are at the wheel. */
+  adapt(ms, page, drives) {
     if (this.timer) (this.timer.on = true), this.timer.read();
     if (document.hidden) this.pace.forget();
-    else this.pace.adapt(ms, page, this.timer?.ms.dots);
+    else this.pace.adapt(ms, page, drives, this.timer?.ms.dots);
   }
 
   /** whole: false leaves out all that is worked out on the finished picture (warm.js): what there is to draw has been drawn once, and that is enough there. */
@@ -563,6 +563,7 @@ export class View {
     this.frame++;
     const timer = whole && !this.film && this.timer?.on && this.timer;
     if (timer) timer.from('all');
+    hooks.before?.(this.camera, this.rearCam);
     if (NEW) roads.draw(r, this.camera.position.x, this.camera.position.z);
     // the mirror, the wider rings of shadow and the cabin's own take turns, so that every picture costs about the same
     // spare: for a machine that cannot follow, half as often, and never two of them in the same picture

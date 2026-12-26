@@ -62,6 +62,7 @@ export async function foremost(renderer, target, scene, camera, materials) {
       renderer.setRenderTarget(null);
       await breathe();
     }
+  await taken(renderer.getContext());
 }
 
 /** Whether it is within a camera's view. How large it is gets worked out for that, and is forgotten again: it may still grow. */

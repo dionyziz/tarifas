@@ -97,11 +97,11 @@ test('the parked cars are gone while the market is there, and back afterwards, a
   cl.g.vehicles = { material: [material], lods: [{ groups: new Set([{ mesh, src }]) }] };
   put(car, o, o.len / 2 + 20);
   for (let t = o.shut; t < o.set; t += 100) at(t);
-  assert.ok(M[13] < -100 && src[13] < -100 && blob.instanceMatrix.array[13] < -100 && S[0] > 1e6, 'it still stands there');
-  assert.ok(M[29] === 0 && S[3] === was[1][3], 'the wrong one');
+  assert.ok(src[13] < -100 && blob.instanceMatrix.array[13] < -100 && S[0] > 1e6, 'it still stands there'); // lod.js puts what is in src into the mesh, in its own order
+  assert.ok(src[29] === 0 && S[3] === was[1][3], 'the wrong one');
   put(car, o, o.len / 2 + 20), (car.x += 400);
   for (let t = o.set; t < o.clean + 3000; t += 100) at(t);
-  for (const [i, a] of [M, S].entries()) assert.ok(a.every((v, k) => Math.abs(v - was[i][k]) < 1e-3), `${a}`);
+  for (const [i, a] of [src, S].entries()) assert.ok(a.every((v, k) => Math.abs(v - was[i][k]) < 1e-3), `${a}`);
 });
 test('with the real cars one Lod holds the parked cars of every kind, and they leave just the same', () => {
   const o = markets[0], { cl, car, at } = stage(), q = o.at(o.len / 2), ox = Math.floor(q.x / 250) * 250, oz = Math.floor(q.z / 250) * 250, M = new Float32Array(16), material = [{}, {}, {}];
@@ -111,7 +111,7 @@ test('with the real cars one Lod holds the parked cars of every kind, and they l
   cl.g.vehicles = { material, lods: [lod] };
   put(car, o, o.len / 2 + 20);
   for (let t = o.shut; t < o.set; t += 100) at(t);
-  assert.ok(M[13] < -100 && src[13] < -100 && lod.dirty, 'it still stands there');
+  assert.ok(src[13] < -100 && lod.dirty, 'it still stands there');
 });
 test('no stall appears before the parked cars around it are known', () => {
   const o = markets[0], { cl, car, items, at } = stage();
