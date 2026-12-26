@@ -248,7 +248,7 @@ export class Nav {
     for (const s of this.stops) if (s.ph < 2) (all.get(s.cl) ?? all.set(s.cl, []).get(s.cl)).push(s);
     for (const L of all.values()) {
       if (L.length < 2) continue;
-      const ways = new Map(L.map((s) => [s, this.beyond(s)])), to = (s) => s.e.i * 2 + (s.dir > 0), meet = (s, o) => ways.get(s).filter((w) => w.out !== to(o) && ways.get(o).some((v) => v.out !== to(s) && w.out !== v.out && crossing(w.pts, v.pts))).length; // to: whoever comes up to the next light is behind those there, not in their way
+      const ways = new Map(L.map((s) => [s, this.onward(s)])), to = (s) => s.e.i * 2 + (s.dir > 0), meet = (s, o) => ways.get(s).filter((w) => w.out !== to(o) && ways.get(o).some((v) => v.out !== to(s) && w.out !== v.out && crossing(w.pts, v.pts))).length; // to: whoever comes up to the next light is behind those there, not in their way
       const free = (s) => !L.some((o) => away(s, o) && (meet(s, o) || ways.get(s).some((w) => ways.get(o).some((v) => w.out === v.out))));
       // nobody on foot goes over a street while cars come straight across into it, so it has to be red for whoever else does
       const safe = (s) => ways.get(s).every((w) => w.on.every(([e, dir]) => (e.stop?.[-dir] ? e.stop[-dir] !== s && e.stop[-dir].ph !== s.ph : !L.some((o) => along(s, o) && ways.get(o).some((v) => v.on.some(([f]) => f === e))))));
@@ -263,7 +263,7 @@ export class Nav {
     }
   }
   /** The ways on from a light, each up to the next light of the junction or a little way out of it: { pts, out: the street it ends in, on: [street, direction] of all that it goes straight on into }. */
-  beyond(s) {
+  onward(s) {
     const found = [], go = (node, came, from, pts, on, far, seen) => {
       for (const { e, dir, to } of this.nodes[node].out) {
         if (e.cls > 5 || e === came || seen.includes(to)) continue;
