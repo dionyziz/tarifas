@@ -6,7 +6,7 @@ import { CITIES } from '../src/cities/all.js';
 import { Coder } from '../src/game/adpcm.js';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40) });
-const { db, rows } = await import('./db'), { Moderator, forgive, pardon, prune, quarrel, quieten, transcript, wav, wireless } = await import('./moderate'), { settle, settled } = await import('./settings'), { APART, correct, thanked } = await import('./thanks'), { services } = await import('./talk/services'), { appeal, asked, game, often, sieve } = await import('./talk/referee'), { sql } = await import('drizzle-orm'), { moment } = await import('./crowd'), { found } = await import('./find');
+const { db, rows } = await import('./db'), { Moderator, QUARTER, chatter, forgive, pardon, prune, quarrel, quarters, quieten, transcript, wav, wireless } = await import('./moderate'), { settle, settled } = await import('./settings'), { APART, correct, thanked } = await import('./thanks'), { services } = await import('./talk/services'), { appeal, asked, game, often, sieve } = await import('./talk/referee'), { sql } = await import('drizzle-orm'), { moment } = await import('./crowd'), { found } = await import('./find');
 
 const [A, B, GONE] = 'abc'.split('').map((c) => `00000000-0000-4000-8000-00000000000${c}`), DAY = 86400e3, MIN = 60e3;
 before(async () => {
@@ -234,6 +234,15 @@ test('an admin finds a word, a moment and what was said around it', async () => 
   assert.deepEqual([mid.talks.length, mid.talks[0].text, mid.talks[39].text, mid.talks[79].text, mid.sooner, mid.later], [80, 'γραμμή 21', 'γραμμή 60', 'γραμμή 100', true, true], 'in the order in which it was said');
   assert.deepEqual([end.talks.length, end.talks.at(-1)!.text, end.later], [40, '100% σίγουρα', false]);
   assert.deepEqual((await wireless()).drivers.map((d) => d.since), [69], 'what they said after their strike');
+});
+test('how much was said, by the quarter of an hour and in each city', async () => {
+  const now = Date.now(), put = (ago: number, text: string, city = 'athens', player = A) => rows(sql`insert into talks (player_id, licence, at, secs, text, city) values (${player}, 7, ${new Date(now - ago).toISOString()}::timestamptz, 2, ${text}, ${city}) returning id`);
+  await put(0, 'τώρα'), await put(10 * QUARTER, 'ένα'), await put(10 * QUARTER, 'δύο', 'athens', B), await put(2 * QUARTER, 'τρία', 'thessaloniki'), await put(49 * 3600e3, 'παλιό');
+  const all = await quarters(), at = ({ lines }: { lines: number[] }) => lines.flatMap((n, i) => (n ? [[lines.length - 1 - i, n]] : []));
+  assert.deepEqual([all.lines.length, all.since % QUARTER, at(all)], [192, 0, [[10, 2], [2, 1], [0, 1]]]);
+  assert.ok(all.since + 192 * QUARTER > now && all.since + 191 * QUARTER <= Date.now());
+  assert.deepEqual([at(await quarters({ player: B })), at(await quarters({ city: 'thessaloniki' })), at(await quarters({ text: 'ΕΝΑ' }))], [[[10, 1]], [[2, 1]], [[10, 1]]]);
+  assert.deepEqual((await chatter()).sort((a, b) => a.city.localeCompare(b.city)).map((c) => [c.city, c.lines, c.hour, Math.round((c.last - now) / 1000)]), [['athens', 3, 1, 2], ['thessaloniki', 1, 1, 2 - (2 * QUARTER) / 1000]]);
 });
 test('a time of Athens is a moment, in winter and in summer', () => {
   assert.deepEqual(['2026-12-25 01:20', '2026-07-01T10:00', '2026-12-25T01:20:30', '2026-10-25 02:30', '25/12', ''].map((t) => { const m = moment(t); return m && new Date(m).toISOString(); }), ['2026-12-24T23:20:00.000Z', '2026-07-01T07:00:00.000Z', '2026-12-24T23:20:30.000Z', '2026-10-24T23:30:00.000Z', null, null]);

@@ -25,6 +25,13 @@ const into = (list, v, number) => {
   while (k && number(list[k - 1]) > number(v)) k--;
   list.splice(k, 0, v);
 };
+/** Does one way cross the other? Both a little to the right of the middle, so that those who only come towards each other do not. */
+function crossing(a, b) {
+  const right = (p) => p.slice(1).flatMap(([x, z], k) => { const dx = x - p[k][0], dz = z - p[k][1], l = Math.hypot(dx, dz) || 1, u = (-dz / l) * 1.6, w = (dx / l) * 1.6; return l < 0.5 ? [] : [[p[k][0] + u, p[k][1] + w], [x + u, z + w]]; });
+  const A = right(a), B = right(b), side = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), over = (p, q, r, t) => side(p, q, r) * side(p, q, t) < -1e-6 && side(r, t, p) * side(r, t, q) < -1e-6;
+  return A.some((q, k) => k && B.some((t, m) => m && over(A[k - 1], q, B[m - 1], t)));
+}
+
 /** A pavement on which cars stand with two wheels: people walk between them and the houses, if they fit in there. */
 const beside = (P) => P && P[3] >= FOOT - 0.2 ? [P[0], P[1], Math.max(P[2], FOOT), Math.max(P[3], FOOT)] : null;
 const OF = (o) => o.e.i, OWN = (e) => e.i;
@@ -207,7 +214,9 @@ export class Nav {
       }
     });
     this.split();
-    for (const s of this.stops) s.ph = this.phase(this.nodes[s.node], ...s.from), delete s.from;
+    for (const s of this.stops) s.ph = this.phase(this.nodes[s.node], ...s.from);
+    this.untangle();
+    for (const s of this.stops) delete s.from;
   }
   /** Which streets of a junction have their green together: those that run rather along the main road, and those that rather cross it. Where they meet at
       a slant, 45 degrees may leave two streets that cross on the same side, so the line is drawn where there is the most room between them. */
@@ -231,6 +240,49 @@ export class Nav {
       }
       n.split = all.get(n.cl);
     }
+  }
+  /** Two streets may have their green together because they point the same way, and cross all the same: one of them turns off, over the lane of the other. Whoever turns has only the gaps then,
+      and where there is room for three cars before the next light, all those behind them stand until the evening. If the way of one of the two is free while the others have their green, it goes with those. */
+  untangle() {
+    const all = new Map(), away = (s, o) => o !== s && o.ph !== s.ph, along = (s, o) => o !== s && o.ph === s.ph;
+    for (const s of this.stops) if (s.ph < 2) (all.get(s.cl) ?? all.set(s.cl, []).get(s.cl)).push(s);
+    for (const L of all.values()) {
+      if (L.length < 2) continue;
+      const ways = new Map(L.map((s) => [s, this.onward(s)])), to = (s) => s.e.i * 2 + (s.dir > 0), meet = (s, o) => ways.get(s).filter((w) => w.out !== to(o) && ways.get(o).some((v) => v.out !== to(s) && w.out !== v.out && crossing(w.pts, v.pts))).length; // to: whoever comes up to the next light is behind those there, not in their way
+      const free = (s) => !L.some((o) => away(s, o) && (meet(s, o) || ways.get(s).some((w) => ways.get(o).some((v) => w.out === v.out))));
+      // nobody on foot goes over a street while cars come straight across into it, so it has to be red for whoever else does
+      const safe = (s) => ways.get(s).every((w) => w.on.every(([e, dir]) => (e.stop?.[-dir] ? e.stop[-dir] !== s && e.stop[-dir].ph !== s.ph : !L.some((o) => along(s, o) && ways.get(o).some((v) => v.on.some(([f]) => f === e))))));
+      const own = (s) => s.e.one || !L.some((o) => along(s, o) && ways.get(o).some((w) => w.on.some(([e]) => e === s.e)));
+      // where two of them wait side by side, nobody would know whose light is whose
+      const alone = (s) => { const [x, z] = this.at(s.e, s.s, s.dir); return !L.some((o) => { const [u, w] = this.at(o.e, o.s, o.dir); return along(s, o) && o.from[0] * s.from[0] + o.from[1] * s.from[1] > 0.8 && Math.hypot(u - x, w - z) < 30; }); };
+      for (let k = 0; k < L.length; k++) {
+        const tangled = L.map((s) => [s, L.reduce((n, o) => n + (along(s, o) ? meet(s, o) : 0), 0)]).filter(([s, n]) => n && alone(s) && free(s) && safe(s) && own(s)).sort((a, b) => b[1] - a[1] || a[0].e.i - b[0].e.i);
+        if (!tangled.length) break;
+        const [s] = tangled[0];
+        (s.ph = 1 - s.ph), (s.swapped = true); // tools/relight.mjs tells the posts
+        for (const w of ways.get(s)) for (const [e, dir] of w.on) if (!e.stop?.[-dir]) (e.after ??= {})[-dir] = s.ph;
+      }
+    }
+  }
+  /** The ways on from a light, each up to the next light of the junction or a little way out of it: { pts, out: the street it ends in, on: [street, direction] of all that it goes straight on into }. */
+  onward(s) {
+    const found = [], go = (node, came, from, pts, on, far, seen) => {
+      for (const { e, dir, to } of this.nodes[node].out) {
+        if (e.cls > 5 || e === came || seen.includes(to)) continue;
+        const p = dir > 0 ? e.pts : [...e.pts].reverse(), [, , dx, dz] = this.at(e, Math.min(6, e.len / 2), dir), next = from[0] * dx + from[1] * dz > 0.7 ? [...on, [e, dir]] : on;
+        if (e.stop?.[dir]?.cl === s.cl || this.nodes[to].cl !== s.cl || far > 160) {
+          const way = [...pts];
+          for (let u = 4; u < Math.min(e.len, 18); u += 4) way.push(this.at(e, u, dir).slice(0, 2));
+          found.push({ pts: way, out: e.i * 2 + (dir > 0), on: next });
+        } else {
+          const [, , ex, ez] = this.at(e, e.len, dir);
+          go(to, e, [ex, ez], [...pts, ...p.slice(1)], next, far + e.len, [...seen, to]);
+        }
+      }
+    };
+    const [x, z] = this.at(s.e, s.s, s.dir), n = this.nodes[s.node];
+    go(s.node, s.way.at(-1)[0], s.from, [[x, z], [n.x, n.z]], [], 0, [s.node]);
+    return found;
   }
   /** Which of the lights of a junction somebody driving that way has to obey: 0 the main road, 1 the others, 2 a crossing for people only. */
   phase(n, dx, dz) {
@@ -372,7 +424,7 @@ export class Nav {
     if (stop) return lightState(stop.cl, stop.ph, t);
     if (!n.cl) return 0;
     const [, , dx, dz] = this.at(e, e.len - 0.1, dir);
-    return lightState(n.cl, this.phase(n, dx, dz), t);
+    return lightState(n.cl, e.after?.[dir] ?? this.phase(n, dx, dz), t); // after: see untangle
   }
 }
 

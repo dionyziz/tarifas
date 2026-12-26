@@ -37,7 +37,7 @@ const VOICE = Buffer.from([SOUND]);
 
 if (!secret()) throw new Error('SESSION_SECRET is not set: the city could not tell who anybody is');
 const nap = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
-type Line = { ws: WebSocket; player: string; joined: boolean; tokens: number; heard: boolean; near?: boolean }; // near: the page knows that a list of cabs may be only those nearby
+type Line = { ws: WebSocket; player: string; joined: boolean; tokens: number; heard: boolean; near?: boolean; still?: boolean }; // near: the page knows that a list of cabs may be only those nearby. still: see `watch` below
 let open = false, closing = false; // open: this is the city. There is never more than one: a new one waits until it has taken over from the one before
 const lines = new Map<WebSocket, Line>(), here = new Map<string, Line>(); // every connection, and the one each player is in the city with
 const ears = new Set<Line>(); // who only listens to the radio: no place in the queue, no licence, and nobody in the city knows of them
@@ -61,7 +61,7 @@ const city = new City({
     const what = m instanceof Uint8Array ? Buffer.concat([VOICE, m]) : JSON.stringify(m), self = m instanceof Uint8Array && city.voice === BASE ? desk : null; // nobody hears themselves
     for (const l of ears) if (l.ws.readyState === 1 && l.ws.bufferedAmount < SLOW && l !== self) l.ws.send(what);
   },
-  ears: (): number => new Set([...ears].flatMap((l) => (city.people.has(l.player) ? [] : [l.player]))).size, // people, not pages
+  ears: (): number => new Set([...ears].flatMap((l) => (l.still || city.people.has(l.player) ? [] : [l.player]))).size, // people, not pages
   close: (id) => {
     const l = here.get(id);
     here.delete(id);
@@ -70,7 +70,9 @@ const city = new City({
   },
   seal: (what, id) => seal(what, HERE + id + ' '),
   open: (ticket, id) => signed(ticket, HERE + id + ' '),
-  spoke: (what) => void moderator.heard(what),
+  spoke: (what) => void moderator.heard(what).then(() => { // it is written down by now, or there was nothing in it
+    for (const l of ears) if (l.still) post(l, JSON.stringify({ t: 'said', licence: what.licence, now: Date.now() } satisfies ToPlayer));
+  }),
   waited: (place, eta, minutes) => void (key('DATABASE_URL') && remember(place, eta, minutes).catch((e) => console.warn('[city] waited:', why(e)))),
   closed: (x, z) => traffic.closed(x, z),
   street: (x, z) => traffic.street(x, z),
@@ -268,8 +270,10 @@ function connected(ws: WebSocket, id: string, ip: string) {
         void use({ turned: 1 }).catch(() => {});
       });
     }
-    if (t === 'listen' && !l.joined) {
+    // watch: the same for /admin/wireless/said, which shows who speaks and plays nothing. No driver is told that one more hears them, and it learns when the words are there to read
+    if ((t === 'listen' || t === 'watch') && !l.joined) {
       l.joined = true;
+      l.still = t === 'watch';
       if (!city.settings.radio || ears.size >= EARS) return post(l, JSON.stringify(city.settings.radio ? { t: 'out', why: 'crowd' } : city.set())), ws.close(1000);
       ears.add(l);
       for (const m of [city.set(), city.speaker]) if (m) post(l, JSON.stringify(m));
@@ -279,7 +283,7 @@ function connected(ws: WebSocket, id: string, ip: string) {
       const n = city.base();
       if (n === null) return post(l, JSON.stringify({ t: 'busy' } satisfies ToPlayer));
       desk = l;
-      return post(l, JSON.stringify({ t: 'mine', ears: n + ears.size - 1 } satisfies ToPlayer));
+      return post(l, JSON.stringify({ t: 'mine', ears: n + [...ears].filter((o) => o !== l && !o.still).length } satisfies ToPlayer));
     }
     if (l === desk && t === 'over') return city.over(BASE);
     if (here.get(id) !== l) return;
