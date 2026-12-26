@@ -306,23 +306,37 @@ const FIGURE = `
           float ring = .5 + .5 * sin((vOP.y * 420. + w * 46.) + k * 5.);
           diffuseColor.rgb *= mix(vec3(.42, .36, .32), vec3(1.7, 1.45, 1.2), ring * .7 + k * .35) * (.8 + .5 * w);
         }`;
-/** Adds real-scale grain, smudges and a little dust to a cabin material. figure: that of wood, in what is lacquered. */
-export function textured(m, { tex, size = 0.05, amount = 0.4, smudge = 0.25, dust = 0, figure = 0 }) {
+const FINEST = 0.01; // metres: no grain repeats sooner
+/** The grain of the materials whose parts may be joined with those of others. */
+export const GRAIN = new WeakMap();
+/** Adds real-scale grain, smudges and a little dust to a cabin material. figure: that of wood, in what is lacquered.
+    joins: what sets it apart may stand in the corners of a part instead (`worn`), so that pack() can make one thing of parts of many materials. */
+export function textured(m, { tex, size = 0.05, amount = 0.4, smudge = 0.25, dust = 0, figure = 0, joins = false }) {
   m.side = THREE.DoubleSide;
+  if (joins) GRAIN.set(m, { tex, size, amount, smudge, dust });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { tGrain: { value: tex }, gScale: { value: 1 / size }, gAmt: { value: amount }, tNoise: U.noise, gMix: { value: new THREE.Vector3(smudge, dust, figure) } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP, vON;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position; vON = objectNormal;');
+    // a part without these corners reads 1 at the end of the first: then the material says it
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 aTone, aFeel; uniform vec3 diffuse, gMix; uniform float roughness, metalness, gScale, gAmt; varying vec3 vOP, vON; varying vec4 vTone, vFeel;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vOP = position; vON = objectNormal;
+        if (aTone.w > .999) vTone = vec4(diffuse, gScale), vFeel = vec4(roughness, metalness, gAmt, gMix.x);
+        else vTone = vec4(aTone.rgb, aTone.w * ${(1 / FINEST).toFixed(1)}), vFeel = aFeel;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D tGrain, tNoise; uniform float gScale, gAmt; uniform vec3 gMix; varying vec3 vOP, vON;\n#ifndef USE_NORMALMAP_OBJECTSPACE\nuniform mat3 normalMatrix;\n#endif')
-      .replace('#include <color_fragment>', `#include <color_fragment>
+      .replace('#include <common>', '#include <common>\nuniform sampler2D tGrain, tNoise; uniform vec3 gMix; varying vec3 vOP, vON; varying vec4 vTone, vFeel;\n#ifndef USE_NORMALMAP_OBJECTSPACE\nuniform mat3 normalMatrix;\n#endif')
+      .replace('#include <color_fragment>', `diffuseColor.rgb = vTone.rgb;
+        #include <color_fragment>
+        float gAmt = vFeel.z;
         vec3 gW = pow(abs(normalize(vON)), vec3(4.)); gW /= gW.x + gW.y + gW.z;
-        vec3 gP = vOP * gScale;
+        vec3 gP = vOP * vTone.w;
         vec3 gA = texture2D(tGrain, gP.zy).rgb, gB = texture2D(tGrain, gP.xz).rgb, gC = texture2D(tGrain, gP.xy).rgb;
         float gH = gA.b * gW.x + gB.b * gW.y + gC.b * gW.z;
         float gN = texture2D(tNoise, vOP.xz * 1.7 + vOP.y * 1.3).g * .6 + texture2D(tNoise, vOP.zy * 5.1 + vOP.x).r * .4;
         diffuseColor.rgb *= mix(1., .78 + .4 * gH, min(gAmt * 1.4, .8));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.33, .30, .25), gMix.y * gW.y * smoothstep(.35, .8, gN));` + (m.clearcoat ? FIGURE : ''))
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roughness + (gN - .5) * gMix.x, .05, 1.);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vFeel.x + (gN - .5) * vFeel.w, .05, 1.);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFeel.y;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         gA = gA * 2. - 1.; gB = gB * 2. - 1.; gC = gC * 2. - 1.;
         vec3 gG = gW.x * vec3(0., gA.y, gA.x) + gW.y * vec3(gB.x, 0., gB.y) + gW.z * vec3(gC.x, gC.y, 0.);
@@ -331,4 +345,20 @@ export function textured(m, { tex, size = 0.05, amount = 0.4, smudge = 0.25, dus
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= (.8 + .4 * gH) * (.5 + 1.1 * exp(-3.2 * max(0., .26 - vOP.x)) + .6 * smoothstep(.25, .6, abs(vOP.z)));');
   };
   return m;
+}
+
+/** What a material is, written into every corner of a part: the parts can then share one. Light as numbers of 16 bits, or the darkest would all be black. */
+export function worn(g, m) {
+  const n = g.attributes.position.count;
+  g.deleteAttribute('uv'); // the grain goes by the place in the cab
+  g.setAttribute('aTone', new THREE.BufferAttribute(new Uint16Array(n * 4), 4, true));
+  g.setAttribute('aFeel', new THREE.BufferAttribute(new Uint8Array(n * 4), 4, true));
+  return wear(g, m, 0, n);
+}
+/** The same again for `count` corners of it, when the material has changed. */
+export function wear(g, m, from, count) {
+  const { aTone, aFeel } = g.attributes, { color, roughness, metalness } = m, grain = GRAIN.get(m), tone = [color.r, color.g, color.b, FINEST / grain.size].map((v) => Math.round(v * 65535)), feel = [roughness, metalness, grain.amount, grain.smudge].map((v) => Math.round(v * 255));
+  for (let i = from; i < from + count; i++) aTone.array.set(tone, i * 4), aFeel.array.set(feel, i * 4);
+  aTone.needsUpdate = aFeel.needsUpdate = true;
+  return g;
 }
