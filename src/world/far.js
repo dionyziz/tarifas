@@ -99,14 +99,14 @@ export class Far {
     this.show(s);
     s.A = s.B = null;
   }
-  /** How many houses of each square one sees from there. full: metres up to which it is all of them. */
-  look(x, z, full) {
+  /** How many houses of each square one sees from there. full: metres up to which it is all of them. part: or only so much of them, the largest. */
+  look(x, z, full, part = 1) {
     let left = 2; // to be made smaller: one after the other is soon enough
     this.few = [];
     this.news++;
     for (const s of this.squares) s.d = Math.hypot(s.x - x, s.z - z) - s.r;
     for (const s of this.squares.sort((a, b) => a.d - b.d)) {
-      const share = Math.min(1, full / Math.max(1, s.d)), n = Math.ceil(s.n * (LEAN ? Math.max(0.03, share ** 2) : Math.max(SHARES[0], share))), last = s.files.length - 1;
+      const share = Math.min(1, full / Math.max(1, s.d)), n = Math.ceil(s.n * part * (LEAN ? Math.max(0.03, share ** 2) : Math.max(SHARES[0], share))), last = s.files.length - 1;
       if (s.late && s.d > full * CLOSE) {
         if (s.g) s.g.instanceCount = 0;
         if (s.g && s.d > full * AWAY) this.onGone(s), Object.assign(s, { files: [], have: 0, g: null, first: null });

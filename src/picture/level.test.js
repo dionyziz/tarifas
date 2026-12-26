@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 Object.assign(globalThis, { matchMedia: () => ({ matches: false }), location: { search: '?q=low' } });
-const { after, byCard, byChip } = await import('../level.js');
+const { after, BELOW, byCard, byChip, LEVELS } = await import('../level.js');
 
 test('weak phones begin with less to draw, the others do not', () => {
   for (const name of ['ANGLE (Qualcomm, Adreno (TM) 618, OpenGL ES 3.2)', 'Adreno (TM) 540, or similar', 'ANGLE (ARM, Mali-G68, OpenGL ES 3.2)', 'Mali-G57 MC2', 'Mali-G615 MC2', 'Mali-T880', 'PowerVR Rogue GE8320']) assert.equal(byChip(name), 'light', name);
@@ -19,6 +19,9 @@ test('and computers go by their card', () => {
     ['medium', 'NVIDIA GeForce GT 1030', 'NVIDIA GeForce MX150', 'AMD Radeon 780M Graphics', 'AMD Radeon(TM) 890M Graphics', 'Intel(R) Arc(TM) Graphics', 'Intel(R) Graphics'],
     ['low', 'AMD Radeon(TM) Graphics', 'AMD Radeon (TM) Graphics', 'AMD RadeonT 610M', 'AMD Radeon 740M Graphics', 'AMD Radeon(TM) Vega 8 Graphics', 'AMD Radeon R7 Graphics', 'AMD Radeon(TM) R5 M330', 'Intel(R) Iris(R) Xe Graphics'],
   ]) for (const name of names) assert.equal(byCard(windows(name.split(' ')[0], name)), level, name);
+});
+test('from every level there is a way down, and each has less to draw than the one above', () => {
+  for (const top of ['high', 'phone']) { let l = top, n = 0; while (BELOW[l]) { const [q, less] = [LEVELS[l], LEVELS[BELOW[l]]]; for (const k of ['radius', 'detail', 'cars', 'traffic', 'people', 'skyline', 'most']) assert.ok(less[k] <= q[k] || l === 'low' || !q[k], `${k}: ${BELOW[l]}, ${l}`); l = BELOW[l], n++; } assert.deepEqual([l, n], ['bare', top === 'high' ? 5 : 3]); }
 });
 test('a phone that closed the game for want of memory comes back with less, a computer does not', () => {
   const now = { after: 137, ago: 7 };

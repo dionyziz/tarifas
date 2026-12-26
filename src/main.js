@@ -272,8 +272,8 @@ people.seat(cabin.scene);
 let about = LEVEL;
 view.onThin = () => {
   if (!(about = BELOW[about])) return;
-  const { radius, detail, skyline, cars, people: walkers } = LEVELS[about];
-  Object.assign(Q, { radius, detail, skyline });
+  const { radius, detail, skyline, cars, people: walkers, share, nearby, bits, rarely } = LEVELS[about];
+  Object.assign(Q, { radius, detail, skyline, share, nearby, bits, rarely });
   Object.assign(traffic, { most: cars }), Object.assign(people, { count: walkers }), (city.sx = NaN); // the skyline is counted again
   record.thin(about, view.scale);
   hud.graphics.says();
@@ -810,7 +810,7 @@ const set = {
 };
 let film = false;
 // Where it cannot be made nobody hears of it. Whoever opens /?clip gets one of any talk, however dull
-if (params.get('clip') !== '0') able(...(DEBUG && params.get('clip') === 'test' ? [{ 360: ['vp09.00.31.08'] }] : [])).then((sizes) => Object.assign(fares.tape, { on: !!(set.sizes = sizes) && LEVEL !== 'least', flat: !!sizes && LEVEL === 'least', short: true }, params.has('clip') && { good: 0 }));
+if (params.get('clip') !== '0') able(...(DEBUG && params.get('clip') === 'test' ? [{ 360: ['vp09.00.31.08'] }] : [])).then((sizes) => Object.assign(fares.tape, { on: !!(set.sizes = sizes) && !/least|bare/.test(LEVEL), flat: !!sizes && LEVEL === 'least', short: true }, params.has('clip') && { good: 0 }));
 let tech;
 /** Opens and closes what ui/tech.js shows. Hardly anybody ever asks for it, so it comes only then. */
 async function technical() {
@@ -939,7 +939,7 @@ function tick(dt, now) {
       sees(true);
       void map.fetch(map.about(car));
       for (const work of unhurried.splice(0)) void sure(work, (e) => record.fault('loading', e));
-      if (Q !== LEVELS.least) people.passenger.load().catch((e) => record.fault('loading', e.message));
+      if (!/least|bare/.test(LEVEL)) people.passenger.load().catch((e) => record.fault('loading', e.message));
     }
   }
   car.gaze = car.h - gaze.yaw;
