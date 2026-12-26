@@ -8,14 +8,14 @@ const HIGH = { sharp: 8.3e6 }, PHONE = { slow: 34 }, PLAIN = {}; // the last ask
 const card = (always, street, all) => (scale) => always + street * scale ** 0.8 + all * scale * scale;
 const dice = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-/** beat: ms between two pictures that the screen can show. page: ms that the page needs for one. shake: how wrong the times are that it is told. hot: how many times slower a card gets that is given no rest. fuller: the same for everybody, in the course of the first minute. jumpy: how much more or less it is from one second to the next, as streets go by, and uneven: the same for the page. built: ms more for the page in one of eight moments of three seconds, as when houses are built. dots: what the card says of itself, if it does. held: somebody has chosen the level. Gives the last minute of three. */
-function drive({ q = HIGH, scale = 1, most = 1.333, beat, page = 4, needs, shake = 0, hot = 1, fuller = 1, jumpy = 1, uneven = 1, built = 0, dots = () => 0, held, seed = 1, tried, drives }) {
+/** beat: ms between two pictures that the screen can show. page: ms that the page needs for one. shake: how wrong the times are that it is told. hot: how many times slower a card gets that is given no rest. fuller: the same for everybody, in the course of the first minute. jumpy: how much more or less it is from one second to the next, as streets go by, and uneven: the same for the page. built: ms more for the page in one of eight moments of three seconds, as when houses are built. dots: what the card says of itself, if it does. held: somebody has chosen the level. Gives the last minute of three, or of so many `minutes`. */
+function drive({ q = HIGH, scale = 1, most = 1.333, beat, page = 4, needs, shake = 0, hot = 1, fuller = 1, jumpy = 1, uneven = 1, built = 0, dots = () => 0, held, seed = 1, tried, drives, minutes = 3 }) {
   let own = page;
   const kept = [], said = [], pace = new Pace(q, scale, { rescale: () => (extra = 60), keep: (k) => kept.push(k), lower: () => (said.push('lower'), (lowered = true)), thin: () => thinned++, higher: () => said.push('higher'), settle: () => said.push('settle'), warn: () => said.push('warn') }, tried), rnd = dice(seed), quarter = dice(seed + 7), street = dice(seed + 99), site = dice(seed + 8), done = [0, 0], log = [];
   let t = 0, free = 0, ready = 0, then = 0, extra = 0, lowered = false, thinned = 0, heat = 0, turn = 0, much = 1, busy = 1, next = 0, more = 0;
   pace.upTo(most);
   if (held) pace.hold(true);
-  while (t < 18e4) {
+  while (t < minutes * 6e4) {
     // the page is ready for the next one, and the card is not more than two behind
     t = Math.ceil(Math.max(t + beat / 2, free, done[0]) / beat - 1e-6) * beat;
     const now = t + (rnd() + rnd() - 1) * shake;
@@ -32,7 +32,7 @@ function drive({ q = HIGH, scale = 1, most = 1.333, beat, page = 4, needs, shake
     ready = from + work;
     done.push(ready), done.shift();
   }
-  const last = log.filter((l) => l.t > 12e4), typical = pace.screen * pace.every;
+  const last = log.filter((l) => l.t > (minutes - 1) * 6e4), typical = pace.screen * pace.every;
   return {
     scale: last.reduce((a, l) => a + l.scale, 0) / last.length, fps: (last.length * 1000) / last.reduce((a, l) => a + l.ms, 0),
     late: last.filter((l) => l.ms > typical * 1.4).length / last.length, every: pace.every, highest: Math.max(...log.map((l) => l.scale)), kept, said, lowered, thinned, sharp: log.filter((l) => l.t > 3e4 && l.scale > 0.9).length / log.filter((l) => l.t > 3e4).length,
@@ -179,14 +179,23 @@ test('a phone that shows no more than 30 by itself loses nothing', () => {
 });
 
 test('a computer with time to spare gets the next level on the next visit: smooth, with all the pixels of its screen or with many more than the level asks for', () => {
-  for (const how of [{ beat: 16.67, needs: card(3, 2, 3) }, { beat: 8.33, page: 3, needs: card(2, 1.5, 1.5) }, { beat: 16.67, needs: card(2, 1, 6), most: 2 }, { q: { slow: 34 }, most: 1, beat: 16.67, needs: card(4, 3, 3) }])
+  for (const how of [{ beat: 16.67, needs: card(3, 2, 3) }, { beat: 8.33, page: 3, needs: card(2, 1.5, 1.5) }, { beat: 16.67, needs: card(2, 1, 6), most: 2 }, { q: { slow: 34 }, most: 1, beat: 16.67, needs: card(4, 3, 3), minutes: 6 }])
     assert.deepEqual(drive(how).said, ['higher'], JSON.stringify(how));
 });
 test('and nobody else: just quick enough, too slow, held to 30, a slow page, or streets that are now empty and now full', () => {
   const slow = { q: { slow: 34 }, most: 1, beat: 16.67 };
-  for (const how of [{ beat: 16.67, needs: card(6, 4.5, 5) }, { beat: 16.67, needs: card(10, 8, 6) }, { ...slow, needs: card(12, 8, 6) }, { ...slow, needs: card(8, 3, 2), hot: 2.5 }, { beat: 16.67, page: 13, needs: card(3, 2, 3) }, { beat: 33.3, page: 13, needs: card(3, 2, 3) }])
+  for (const how of [{ beat: 16.67, needs: card(6, 4.5, 5) }, { beat: 16.67, needs: card(10, 8, 6) }, { ...slow, needs: card(18, 14, 12) }, { ...slow, page: 15, needs: card(12, 8, 6) }, { beat: 16.67, page: 13, needs: card(3, 2, 3) }, { beat: 33.3, page: 13, needs: card(3, 2, 3) }])
     assert.deepEqual(drive(how).said.filter((x) => x !== 'lower'), [], JSON.stringify(how));
   for (const seed of [1, 2, 3, 4]) assert.deepEqual(drive({ beat: 16.67, needs: card(7, 5, 5), jumpy: 1.5, seed }).said, [], 'seed ' + seed);
+});
+test('a phone held to 30 a second gets the next level after four minutes of an even 30 with every pixel, and keeps it if that is even as well', () => {
+  const q = { slow: 34 }, how = { q, most: 1, beat: 16.67 }, long = { ...how, minutes: 6 };
+  assert.deepEqual(drive({ ...how, needs: card(12, 8, 6) }).said, [], 'not after three');
+  for (const seed of [1, 2, 3]) {
+    assert.deepEqual(drive({ ...long, needs: card(12, 8, 6), seed }).said, ['higher'], 'seed ' + seed);
+    assert.deepEqual(drive({ ...long, needs: card(12, 8, 6), jumpy: 1.8, seed }).said, [], 'streets that are now empty and now full, seed ' + seed);
+  }
+  for (const [needs, said] of [[card(12, 8, 6), 'settle'], [card(18, 14, 12), 'lower'], [card(30, 20, 10), 'lower']]) assert.equal(drive({ ...how, needs, tried: true }).said[0], said, String(needs(1)));
 });
 test('what it does behind the menu says nothing about the next level, nor about one that is only tried', () => {
   assert.deepEqual(drive({ beat: 16.67, needs: card(3, 2, 3), drives: false }).said, []);

@@ -46,6 +46,7 @@ import { voiced } from './prompts';
 import { aired, daily, drop as dropAd, radioAdverts, turnOn } from './radio';
 import { MOST, settled } from './settings';
 import { NAME } from './site';
+import { SLOW, smooth } from './smooth';
 import { QUEUE, heed, latest, sofar, type Heed, type Item, type SoFar } from './sofar';
 import { bought, buyers, kind, played, queues, rate, sorts } from './sold';
 import { byCity, done, guesses, hourly, stats, type Asked, type Shares } from './stats';
@@ -146,7 +147,7 @@ export const TOOLS: Record<string, Tool> = {
         minutes_per_player: { median: n1(s.time.median), one_in_ten_over: n1(s.time.long), players: s.time.bins.map((b) => [b.at, b.n]) },
         devices: s.machines.map((m) => ({ device: m.touch ? 'phone or tablet' : 'computer', shifts: m.shifts, median_minutes: n1(m.minutes), seconds_to_load: n1(m.load), frames_per_second: m.ms ? Math.round(1000 / m.ms) : null })),
         picture_quality: {
-          means: 'Percent of the time played, on each level of detail in src/level.js. ultra, since 26 Dec 2026, high, medium and low: computers, by their graphics card, by what they turned out to be able to do, or because the player chose it (note `graphics`). phone: phones and tablets. light: weaker phones, and whatever was too slow or lost the picture on the level above. least: and on that one too. after_going_down: played after the game had taken something out of the picture in the middle of a shift, because it was too slow; that time counts for the level it went down to',
+          means: 'Percent of the time played, on each level of detail in src/level.js. ultra, since 26 Dec 2026, high, medium and low: computers, by their graphics card, by what they turned out to be able to do, or because the player chose it (note `graphics`). phone: phones and tablets. light: weaker phones, and whatever was too slow or lost the picture on the level above. least: and on that one too. bare: and too slow even there. after_going_down: played after the game had taken something out of the picture in the middle of a shift, because it was too slow; that time counts for the level it went down to',
           columns: ['level', 'all', 'computers', 'phones and tablets'], rows: s.quality.levels.map((q) => [q.level, ...percent(q.of)]), after_going_down: percent(s.quality.fell), hours: s.quality.hours.map((h) => n1(h)),
         },
         last_24_hours: {
@@ -402,10 +403,18 @@ export const TOOLS: Record<string, Tool> = {
   }),
   read_log: tool({
     title: 'Everything that is kept', reads: true,
-    about: `What the file under «Κατεβάστε τα πάντα» has, a part at a time and the oldest first. shifts: every game with what was said, where it got stuck and what broke. visits: the page was opened and no shift was started. counts: by day, what was used. guide: what the notes mean; read it first. The admin can download all of it as one file at ${HOME}/admin/export?days=7.`,
-    takes: z.strictObject({ what: z.enum(['guide', 'shifts', 'visits', 'counts']), days: z.number().int().min(1).max(3650).default(1).describe('1 is today'), after: z.uuid().optional().describe('`next` of the part before'), minutes: z.number().int().min(1).max(100_000).optional().describe('Only the shifts that started in the last so many minutes, in place of days'), only: z.string().max(200).optional().describe('Only these notes, with commas between them, such as hit,unspoken,paid, and the rides without what was said: many more shifts fit in a part'), trail: z.boolean().default(false).describe('Also where the cab was, every five seconds') }),
-    async run({ what, days, after, minutes, only, trail }) {
+    about: `What the file under «Κατεβάστε τα πάντα» has, a part at a time and the oldest first. shifts: every game with what was said, where it got stuck and what broke. visits: the page was opened and no shift was started. counts: by day, what was used. guide: what the notes mean; read it first. smooth: how smoothly it ran on phones and on computers, counted from all of those shifts, in one table: read this and not hundreds of shifts to see whether a release made it slower. The admin can download all of it as one file at ${HOME}/admin/export?days=7.`,
+    takes: z.strictObject({ what: z.enum(['guide', 'shifts', 'visits', 'counts', 'smooth']), days: z.number().int().min(1).max(3650).default(1).describe('1 is today'), after: z.uuid().optional().describe('`next` of the part before'), minutes: z.number().int().min(1).max(100_000).optional().describe('Only the shifts that started in the last so many minutes, in place of days'), only: z.string().max(200).optional().describe('Only these notes, with commas between them, such as hit,unspoken,paid, and the rides without what was said: many more shifts fit in a part'), trail: z.boolean().default(false).describe('Also where the cab was, every five seconds'), by: z.enum(['all', '6h', 'day', 'build']).default('all').describe('For smooth: all of that time together, every six hours or 24 of it, counted back from now, or by the version of the game') }),
+    async run({ what, days, after, minutes, only, trail, by }) {
       if (what === 'guide') return GUIDE;
+      if (what === 'smooth') {
+        const long = Math.min(minutes ?? days * 1440, 14 * 1440), list = await smooth(long, by === 'build' ? by : 'span', { all: long, '6h': 360, day: 1440, build: long }[by]);
+        return {
+          means: `Of the players of these ${long} minutes. counted: whose page noted at least once how long a picture took, every half minute of driving. slow: more than ${SLOW} ms on average over all of them, which is under 20 pictures a second. typical_ms: half of the players had it faster. fineness: how finely it was drawn, 1 is what the level of the device says and 0.5 half of the width and height of that; half of the players had more. lost_graphics: the card took everything back at least once. page_closed: the phone closed the page by itself. short: drove for under two minutes in all, and of those how many had it slow, and how many lost the graphics or the page. phones: with tablets, iPhone with iPads`,
+          columns: [by === 'build' ? 'build' : 'from', 'device', 'players', 'counted', 'slow', 'percent_slow', 'typical_ms', 'fineness', 'lost_graphics', 'page_closed', 'minutes', 'short', 'short_slow', 'short_lost'],
+          rows: list.map((r) => [by === 'build' ? r.group : when(new Date(r.group)), r.device, r.players, r.counted, r.slow, r.counted ? Math.round((100 * r.slow) / r.counted) : null, n1(r.ms), r.fine && Math.round(r.fine * 100) / 100, r.lost, r.closed, r.minutes, r.short, r.shortSlow, r.shortLost]),
+        };
+      }
       if (what === 'counts') {
         const by = Map.groupBy(await counts(days), (c) => c.day);
         let left = LONG;

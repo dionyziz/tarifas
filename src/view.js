@@ -568,16 +568,16 @@ export class View {
     if (NEW) roads.draw(r, this.camera.position.x, this.camera.position.z);
     // the mirror, the wider rings of shadow and the cabin's own take turns, so that every picture costs about the same
     // spare: for a machine that cannot follow, half as often, and never two of them in the same picture
-    // a mirror as large as that of the highest level is seen to move in jerks, and gets every second picture instead of every third
-    const turn = this.frame % 6, first = this.frame < 7, spare = this.spare, often = this.q.keen && !spare;
+    // a mirror as large as that of the highest level is seen to move in jerks, and gets every second picture instead of every third. And on the lowest level everything comes half as often again
+    const { spare } = this, long = spare && this.q.rarely === 2, turn = this.frame % (long ? 12 : 6), first = this.frame < 7, often = this.q.keen && !spare;
     this.csm.lights.forEach((l, i) => {
       l.shadow.autoUpdate = false;
-      l.shadow.needsUpdate = first || (i === 0 ? !spare || turn % 2 === 0 : i === 1 ? turn % (spare ? 6 : 3) === 1 : turn === 5);
+      l.shadow.needsUpdate = first || (long ? (i === 0 ? turn % 4 === 0 : turn === (i === 1 ? 2 : 6)) : i === 0 ? !spare || turn % 2 === 0 : i === 1 ? turn % (spare ? 6 : 3) === 1 : turn === 5);
     });
     this.cabinSun ??= this.cabin?.children.find((o) => o.isDirectionalLight);
     if (this.cabinSun) {
       this.cabinSun.shadow.autoUpdate = false;
-      this.cabinSun.shadow.needsUpdate = first || turn % (spare ? 6 : 3) === (spare ? 5 : 2);
+      this.cabinSun.shadow.needsUpdate = first || (long ? turn === 10 : turn % (spare ? 6 : 3) === (spare ? 5 : 2));
     }
     const mirror = this.cabin && (spare ? turn === 3 : turn % (often ? 2 : 3) === 0), side = this.round && (first || (often ? turn === 1 || turn === 3 : turn === 2 || (turn === 4 && !spare)));
     if (mirror || side) {

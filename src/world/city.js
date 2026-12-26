@@ -471,7 +471,7 @@ export class City {
     const R = this.q.radius, D = this.q.detail;
     if (!(Math.hypot(x - this.sx, z - this.sz) < 40)) { // the first time as well, when there is no last place yet
       Object.assign(this, { sx: x, sz: z });
-      this.far?.look(x, z, this.q.skyline);
+      this.far?.look(x, z, this.q.skyline, this.q.share);
       this.landmarks?.look(x, z, this.q.skyline);
       this.coast?.boats?.update(x, z, Math.min(this.q.skyline, LEAN ? 400 : 900));
     }
@@ -496,6 +496,7 @@ export class City {
     for (const [k, c] of this.chunks) {
       const d = apart(c.i, c.j, x, z);
       c.trunks?.forEach((m) => (m.away = d >= TRUNKS));
+      if (c.d?.bits) c.d.bits.visible = this.q.bits !== 0;
       if (d > Math.max(R, this.sight) + 200 && c.base === 'on' && c.detail !== 'loading') this.unload(k, c);
       else if (c.detail === 'on' && d > D + 130) this.dropDetail(k, c);
     }
@@ -618,7 +619,7 @@ export class City {
       const g = new THREE.BufferGeometry().setIndex(gone(P.idx, 1)), all = { position: gone(P.pos, 3), normal: gone(P.nrm, 4, true), uv: gone(P.uv, 2), layer: gone(P.lay, 1), tint: gone(P.col, 4, true) };
       for (const k in all) g.setAttribute(k, all[k]);
       d.built = { pos: P.pos, nrm: P.nrm, lay: P.lay }; // until places.js has read the balconies. All of P is the largest thing a phone keeps
-      const m = casts(new Runs(g, this.m.prop, P.cells), CLOSE | MIDDLE);
+      const m = casts(new Runs(g, this.m.prop, P.cells, () => this.q.nearby), CLOSE | MIDDLE);
       m.receiveShadow = true;
       d.group.add(m);
       d.own.push(g);
@@ -633,7 +634,7 @@ export class City {
       const m = new THREE.Mesh(g, this.m.litter);
       m.receiveShadow = true;
       m.renderOrder = 1;
-      d.group.add(m);
+      d.group.add((d.bits = m));
       d.own.push(g);
     }
     for (const S of [r.signs, r.stops]) if (S) {
