@@ -16,10 +16,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: # together they are what `npm test` runs
+        # Together with those of `build` they are what `npm test` runs: tools/parts.mjs. Divided so that all take about as long
+        include:
           - { part: driving, files: "src/game/*.test.js" }
-          - { part: city and picture, files: "{src,src/!(game),src/cities/*}/*.test.js" }
-          - { part: server, files: "{server,lib}/*.test.ts" }
+          - { part: city server and picture, files: "{server/*.test.ts,src/*.test.js,src/!(game|cities)/!(version).test.js}" }
+          - { part: accounts and talk, files: "lib/*.test.ts" }
+    env: { FILES: "${{ matrix.files }}" }
     steps:
       # It takes half a minute. Once it hung for good, and all that was merged after it had to wait: so there is a limit, and a second try
       - &code { id: code, uses: actions/checkout@v7, with: { persist-credentials: false }, timeout-minutes: 2, continue-on-error: true }
@@ -28,15 +30,16 @@ jobs:
       - &packages { run: npm ci --no-audit --no-fund }
       # Now and then Node itself dies on WebAssembly, which is what our database is made of here: github.com/nodejs/node/issues/67556. The flag is said to help.
       # If it dies all the same, and only then, everything runs once more. A test that fails does so again
-      - run: |
+      - &tests
+        run: |
           go() { npx tsx --no-wasm-code-gc --test "$FILES" 2>&1 | tee "$RUNNER_TEMP/log"; }
           go || { grep -q '^# Fatal error in' "$RUNNER_TEMP/log" && echo '::warning::Node itself died: once more' && go; }
         shell: bash
-        env: { FILES: "${{ matrix.files }}" }
   build:
-    name: types, build, scripts
+    name: types, build, scripts, cities
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env: { FILES: "src/{world/version,cities/**/*}.test.js" } # what reads nearly all of public/, as the build does, and the pieces that the build has cut
     steps:
       - *code
       - *again
@@ -46,6 +49,7 @@ jobs:
       - run: node tools/parts.mjs
       - run: npm run names
       - run: npm run build # with the types, and with the database from nothing to today
+      - *tests
   # The same image that the droplet would build. It fetches this one instead (deploy/up.sh), because building takes both its processors for minutes, and whoever is loading the game then waits.
   image:
     if: github.event_name == 'push'
