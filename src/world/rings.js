@@ -4,6 +4,9 @@ import * as THREE from 'three';
 
 export const CLOSE = 1, MIDDLE = 2, WIDE = 4;
 let now = CLOSE | MIDDLE | WIDE;
+const waiting = [];
+/** f is called before each ring is drawn. By then it is settled what the picture itself will show. */
+export const beforeRings = (f) => void waiting.push(f);
 
 export function watchRings(csm) {
   csm.lights.forEach(({ shadow }, i) => {
@@ -11,6 +14,7 @@ export function watchRings(csm) {
     const set = shadow.updateMatrices; // the renderer calls this right before it walks through the scene for one ring
     shadow.updateMatrices = function (...a) {
       now = 1 << i;
+      for (const f of waiting) f();
       return set.apply(this, a);
     };
   });

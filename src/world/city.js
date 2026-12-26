@@ -1,13 +1,13 @@
 // Streams 250 m chunks of the city around the player.
 import * as THREE from 'three';
 import { CITY } from '#here';
-import { casts, CLOSE, MIDDLE, WIDE } from './rings.js';
+import { beforeRings, casts, CLOSE, MIDDLE, WIDE } from './rings.js';
 import { X0, Z0, CHUNK, CELL, CENTRE, COAST, SOUTH, WHOLE, central, makeHeight, Hash, behind, TINTS, yard } from '../../tools/geo.mjs';
 import { treeKinds, lampGeometry, bracketGeometry, signalGeometry, distantScooter, tombGeometry } from './props.js';
 import { scooterGeometry } from './scooters.js';
 import { FRESH, U, lamplight } from './materials.js';
 import { LampLight } from './lamplight.js';
-import { Lod, STRIDE } from './lod.js';
+import { Lod, Sight, STRIDE } from './lod.js';
 import { NEW } from '../look.js';
 import { LEAN, LIGHT, SMALL } from '../level.js';
 import { parkedPaint } from '../actors/vehicles.js';
@@ -19,7 +19,7 @@ import { metres, normals } from './heights.js';
 import { empty, fit, spent } from './photo.js';
 import { Boats } from './boats.js';
 import { bare, hot } from '../game/season.js';
-import { Far } from './far.js';
+import { Far, quarters } from './far.js';
 import { Hills, thinner } from './hills.js';
 import { Sea } from './sea.js';
 import { shelter, waves } from './waves.js';
@@ -80,7 +80,10 @@ export class City {
     this.scooterLod = new Lod(scene, [false, true].flatMap((lite) => kinds.map(([kind, fits]) => [scooterGeometry({ kind, lite }), lite ? near * 2.2 : near + 6, lite ? 260 : 160, fits])), this.m.gloss, { color: 3 });
     this.tombs = [0, 1, 2, 3].map((k) => tombGeometry(k, true));
     this.tombLods = [0, 1].map((k) => new Lod(scene, [[tombGeometry(k), (this.q.near || 42) + 6, 260]], this.m.stone));
-    this.lods = [...this.treeLods, this.scooterLod, ...this.tombLods];
+    this.wood = new Lod(scene, [], this.m.bark);
+    this.lods = [...this.treeLods, this.wood, this.scooterLod, ...this.tombLods];
+    this.eyes = new Sight(this.lods); // which of all these are in the picture
+    beforeRings(() => this.eyes.shadows());
     this.built = 0; // pieces put in their place so far
     this.pieces = 0; // bumped whenever one comes or goes
     this.sight = quality.radius; // how far trees are seen, see EDGE in materials.js
@@ -382,15 +385,23 @@ export class City {
     one.geometry.instanceCount = 1;
     one.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, -900, 0), 1);
     this.scene.add(one);
-    const drop = (g) => { for (const k of ['position', 'normal']) g.deleteAttribute(k); g.setIndex(null).dispose(); }; // those belong to all
+    const drop = ({ all }) => { for (const m of all) { const g = m.geometry; this.scene.remove(m); for (const k of ['position', 'normal']) g.deleteAttribute(k); g.setIndex(null).dispose(); } }; // those belong to all
     const far = new Far((s) => {
       if (s.g) drop(s.g);
-      s.g = shape(s.A, s.B);
-      s.g.boundingSphere = new THREE.Sphere(new THREE.Vector3(s.x, this.H(s.x, s.z), s.z), s.r + 120);
-      if (!s.mesh) this.scene.add((s.mesh = new THREE.Mesh(s.g, mat)));
-      s.mesh.geometry = s.g;
+      const parts = s.files.length < 3 ? [s] : quarters(s.A, s.B); // close by, where all of a square's houses are drawn, most of them are not in the picture
+      const all = parts.map((p) => {
+        const mesh = new THREE.Mesh(shape(p.A, p.B), mat);
+        mesh.geometry.boundingSphere = p.ball ? new THREE.Sphere(new THREE.Vector3(...p.ball), p.ball[3]) : new THREE.Sphere(new THREE.Vector3(s.x, this.H(s.x, s.z), s.z), s.r + 120);
+        this.scene.add(mesh);
+        return mesh;
+      });
+      s.g = {
+        all,
+        /** So many of the largest. */
+        set instanceCount(n) { all.forEach((m, k) => (m.geometry.instanceCount = parts[k].upTo?.(n) ?? n)); },
+      };
     });
-    far.onGone = (s) => s.mesh && (this.scene.remove(s.mesh), drop(s.g));
+    far.onGone = (s) => s.g && drop(s.g);
     far.onMissed = (e) => this.onMissed?.(e);
     far.onMore = () => (this.sx = undefined); // how much of it is seen from here
     return far;
@@ -474,7 +485,7 @@ export class City {
     for (let b = 0; b < budget && this.ready.length; b++) this.mount(this.ready.shift());
     for (const [k, c] of this.chunks) {
       const d = apart(c.i, c.j, x, z);
-      c.trunks?.forEach((m) => (m.visible = d < TRUNKS));
+      c.trunks?.forEach((m) => (m.away = d >= TRUNKS));
       if (d > Math.max(R, this.sight) + 200 && c.base === 'on' && c.detail !== 'loading') this.unload(k, c);
       else if (c.detail === 'on' && d > D + 130) this.dropDetail(k, c);
     }
@@ -554,8 +565,8 @@ export class City {
           casts(mesh, geo === t.far ? (t.wood ? MIDDLE | WIDE : 0) : CLOSE | MIDDLE).receiveShadow = true;
           if (geo === t.far) mesh.customDepthMaterial = this.m.leafShades[t.leaf];
           c.group.add(mesh);
-          if (geo === t.far) c.lod.push(this.treeLods[kind].add(mesh, ox, oz));
-          else (c.trunks ??= []).push(mesh);
+          c.lod.push((geo === t.far ? this.treeLods[kind] : this.wood).add(mesh, ox, oz));
+          if (geo !== t.far) (c.trunks ??= []).push(mesh);
         }
       });
       r.tombs.forEach((mat, kind) => {

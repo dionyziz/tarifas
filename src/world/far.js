@@ -30,6 +30,28 @@ export function rows(bytes) {
 }
 export const large = (b) => b[2] * b[3] * b[5] ** 2;
 
+/** The houses of a square in four, each with those of its corner, and still the largest first. upTo(n): how many of its own are among the n largest of the square. ball: x, y, z and radius of what holds them all. */
+export function quarters(A, B) {
+  const n = A.length / 4, span = (k) => { let a = Infinity, b = -Infinity; for (let i = k; i < A.length; i += 4) (a = Math.min(a, A[i])), (b = Math.max(b, A[i])); return (a + b) / 2; };
+  const x = span(0), z = span(1), of = [[], [], [], []];
+  for (let i = 0; i < n; i++) of[(A[i * 4] > x ? 1 : 0) + (A[i * 4 + 1] > z ? 2 : 0)].push(i);
+  return of.filter((mine) => mine.length).map((mine) => {
+    const a = new Float32Array(mine.length * 4), b = new Float32Array(mine.length * 4), low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+    mine.forEach((i, k) => {
+      a.set(A.subarray(i * 4, i * 4 + 4), k * 4), b.set(B.subarray(i * 4, i * 4 + 4), k * 4);
+      // in metres, as the shader in city.js has them
+      const wide = Math.hypot(A[i * 4 + 2], A[i * 4 + 3]) / 20, foot = B[i * 4 + 2] / 10 - 0.5, at = [A[i * 4] / 5, foot, A[i * 4 + 1] / 5];
+      for (let q = 0; q < 3; q++) (low[q] = Math.min(low[q], at[q] - (q === 1 ? 0 : wide))), (high[q] = Math.max(high[q], at[q] + (q === 1 ? B[i * 4 + 1] / 10 : wide)));
+    });
+    const upTo = (most) => {
+      let from = 0, to = mine.length;
+      while (from < to) { const mid = (from + to) >> 1; mine[mid] < most ? (from = mid + 1) : (to = mid); }
+      return from;
+    };
+    return { A: a, B: b, upTo, ball: [...low.map((v, q) => (v + high[q]) / 2), Math.hypot(...low.map((v, q) => high[q] - v)) / 2] };
+  });
+}
+
 export class Far {
   /** show(s): makes a square seen, out of the numbers s.A and s.B of s.have houses. get: reads a file. */
   constructor(show, get = (f) => load(`pieces/far/${f}.bin`)) {
@@ -80,7 +102,7 @@ export class Far {
       const share = Math.min(1, full / Math.max(1, s.d)), n = Math.ceil(s.n * (LEAN ? Math.max(0.03, share ** 2) : Math.max(SHARES[0], share))), last = s.files.length - 1;
       if (s.late && s.d > full * CLOSE) {
         if (s.g) s.g.instanceCount = 0;
-        if (s.g && s.d > full * AWAY) this.onGone(s), Object.assign(s, { files: [], have: 0, g: null, mesh: null });
+        if (s.g && s.d > full * AWAY) this.onGone(s), Object.assign(s, { files: [], have: 0, g: null });
         continue;
       }
       if (n > s.have) void this.more(s);

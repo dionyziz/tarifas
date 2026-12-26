@@ -63,8 +63,8 @@ export class Pace {
     return true;
   }
 
-  /** ms: since the last picture was drawn, page: how many of them our own code takes. Judged every 0.7 s by all but the slowest tenth, so that a hitch costs nothing. */
-  adapt(ms, page = 0) {
+  /** ms: since the last picture was drawn, page: how many of them our own code takes, drives: they are at the wheel. Judged every 0.7 s by all but the slowest tenth, so that a hitch costs nothing. */
+  adapt(ms, page = 0, drives = true) {
     if (ms > 1000) return this.forget();
     this.times.push(ms);
     if ((this.span += ms) < 700) return;
@@ -90,7 +90,7 @@ export class Pace {
     this.hard = Math.max(0, this.hard + (mean > (this.q.slow ? 50 : 40) ? 1 : -1));
     if (this.hard === 30) this.on.lower(), (this.proves = false), (this.spare = NaN);
     const late = t.filter((x) => x > this.screen * this.every * 1.4).length / t.length;
-    this.weigh(mean, late, page);
+    if (drives) this.weigh(mean, late, page); // a cab that stands behind the menu says little about a street that goes by
     if (this.turns(late)) return;
     // finer than the level asks for only while hardly any picture comes late, and no step up may make more of them late than before
     if (mean > this.goal(this.scale) || late > (this.scale > 1 ? 0.07 : this.tried ? this.before + 0.07 : 1)) this.coarser(mean);
