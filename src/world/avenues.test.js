@@ -1,19 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CENTRE, CHUNK, SOUTH, X0, Z0 } from '../../tools/geo.mjs';
-import { arrows as rows, ends, over, ways } from '../../tools/avenues.mjs';
+import { arrows as rows, ends, guides, over, ways } from '../../tools/avenues.mjs';
 import { everything } from '../../tools/dividers.mjs';
-import { arrows, arrowsIn, END, gantry, hangs, KINDS, last, says } from './avenues.js';
-import { ARROWS, ENDS, OVER, WAYS } from '../cities/athens/avenues-map.js';
+import { arrows, arrowsIn, BOARD, END, gantry, hangs, KINDS, last, says } from './avenues.js';
+import { ARROWS, ENDS, GUIDES, OVER, WAYS } from '../cities/athens/avenues-map.js';
 import { NAMES, roofNames, width, write } from './roofnames.js';
 
 const nav = everything();
 
-test('what tools/avenues.mjs wrote belongs to the streets as they are: if not, run it again', () => {
+test('what tools/avenues.mjs wrote belongs to the streets as they are: if not, run it again', async () => {
   assert.deepEqual(ARROWS, rows(nav));
   assert.deepEqual(OVER, over(nav).out);
   assert.deepEqual(WAYS, ways(nav));
   assert.deepEqual(ENDS, ends(nav));
+  assert.deepEqual(GUIDES, await guides(nav));
 });
 
 const PIECES = [...new Set(ARROWS.map(([x, z]) => `${Math.floor((x / 10 - X0) / CHUNK)} ${Math.floor((z / 10 - Z0) / CHUNK)}`))].map((k) => k.split(' ').map((n, m) => [X0, Z0][m] + n * CHUNK));
@@ -96,4 +97,18 @@ test('tall blocks on avenues have one, no two alike side by side, and none a low
   const P = { quad: (...a) => (quads++, assert.ok(a.slice(0, 4).flat().every(Number.isFinite))), box() {} }, L = { globe: 14, plain: 0 }, count = (list) => ((quads = 0), roofNames(P, list, L), quads);
   assert.ok(count(Array.from({ length: 12 }, (_, k) => house(k + 1, 8, 2))) > 300);
   for (const b of [[4, 2], [8, 5], [8, 2, 1]]) assert.equal(count(Array.from({ length: 12 }, (_, k) => house(k + 1, ...b))), 0);
+});
+test('where one turns off for Piraeus a board says so, on the pavement and in time', () => {
+  assert.ok(GUIDES.length > 5 && GUIDES.length < 20, `${GUIDES.length}`);
+  for (const [X, Z, a, [[way, greek, latin]]] of GUIDES) {
+    const x = X / 10, z = Z / 10, u = Math.cos(a / 1000), v = Math.sin(a / 1000), n = nav.nearest(x, z, 12, (e) => e.cls <= 3);
+    assert.ok('lr'.includes(way) && greek && latin && n.d > n.e.hw + 1 && n.d < n.e.hw + 2, `${x} ${z}`);
+    // somebody can turn that way within the next metres
+    const turn = (m, w) => nav.nearest(x + u * m + (way === 'r' ? -v : v) * w, z + v * m + (way === 'r' ? u : -u) * w, 15, (e) => { const [, , p, q] = nav.at(e, e.len / 2, 1); return e.cls <= 3 && Math.abs(p * u + q * v) < 0.82; });
+    assert.ok([20, 30, 40, 50, 60, 70, 80].some((m) => turn(m, 12) || turn(m, 25)), `${greek} ${x} ${z}`);
+  }
+  // from Ομόνοια down Μενάνδρου, where drivers asked the others the way (26 Dec 2026)
+  const [X, Z, a, lines] = GUIDES.find(([x, z]) => Math.hypot(x / 10 + 857, z / 10 + 845) < 30), c = {};
+  last(c, X0 + Math.floor((X / 10 - X0) / CHUNK) * CHUNK, Z0 + Math.floor((Z / 10 - Z0) / CHUNK) * CHUNK);
+  assert.ok(c.traffic.some(([, , b, on]) => b === a && on[0][0] === BOARD && on[0][1] === lines));
 });

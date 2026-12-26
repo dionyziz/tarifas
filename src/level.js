@@ -21,12 +21,18 @@ export const LEVELS = {
   phone: { squares: 5, sea: 6, mirror: [448, 135], pixelRatio: 1.25, most: 0.95e6, screen: 2.2e6, msaa: 2, shadow: 1024, radius: 440, detail: 150, traffic: 34, cars: 48, people: 18, near: 24, close: 36, skyline: 900, slow: 34, tile: 512, sheet: 1024 },
   // for a phone that has already lost the picture once
   light: { squares: 5, mirror: [448, 135], pixelRatio: 1, most: 0.6e6, screen: 1.4e6, msaa: 0, shadow: 512, radius: 340, detail: 115, traffic: 24, cars: 36, people: 10, near: 20, close: 28, skyline: 700, slow: 34, tile: 256, sheet: 512 },
-  // and twice: whatever it takes to drive at all
+  // and twice
   least: { squares: 5, mirror: [256, 77], pixelRatio: 0.75, most: 0.35e6, screen: 0.7e6, msaa: 0, shadow: 512, radius: 240, detail: 80, traffic: 16, cars: 24, people: 6, near: 16, close: 20, skyline: 500, slow: 40, tile: 256, sheet: 512 },
+  // And for one that is too slow even so: the same picture with less in it that is far away or small. On 25 Dec 2026 12 of 43 Android phones showed less than 20 pictures a second on average, all of them on the
+  // level above with half the pixels, and what they waited for went with the number of triangles.
+  // share: of the houses far away, the largest. nearby: metres up to which balconies, awnings and what stands on the pavement are drawn. bits: what lies about. rarely: shadows and the mirror are drawn so many times less often
+  bare: { squares: 5, mirror: [256, 77], pixelRatio: 0.75, most: 0.35e6, screen: 0.7e6, msaa: 0, shadow: 512, radius: 240, detail: 60, traffic: 12, cars: 16, people: 5, near: 12, close: 16, skyline: 400, slow: 40, tile: 256, sheet: 512, share: 0.4, nearby: 80, bits: 0, rarely: 2 },
 };
-export const BELOW = { ultra: 'high', high: 'medium', medium: 'low', low: 'light', phone: 'light', light: 'least' };
-/** And back up, for computers alone. A phone that shows 60 a second for a moment gets hot, and one that runs out of memory says nothing before it closes the page: of 172 phones on 25 Dec 2026 none had time to spare. */
-const ABOVE = { least: 'light', light: 'low', low: 'medium', medium: 'high', high: 'ultra' };
+export const BELOW = { ultra: 'high', high: 'medium', medium: 'low', low: 'light', phone: 'light', light: 'least', least: 'bare' };
+/** And back up, on a trial, see higher(). */
+const ABOVE = { bare: 'least', least: 'light', light: 'low', low: 'medium', medium: 'high', high: 'ultra' };
+/** For phones as well, since 26 Dec 2026: many had been put on the lowest level by one bad street, drew an even 30 there with every pixel, and stayed for two weeks. */
+const CLIMBS = { bare: 'least', least: 'light', light: 'phone' };
 const STORE = 'tarifas-level', DAY = 86400e3, KEEP = 14 * DAY;
 
 /** What this machine could take the last time, for two weeks. climbed: it got there from below, and stays longer than that. trial: and has not shown yet that it can. waits: for so many days it does not try again, from `at` on. lost: it was too much for the card itself, and is not tried again. */
@@ -111,7 +117,10 @@ export function choose(level) {
 }
 const usual = LEVELS[asked] ? asked : chosen || known.level || first();
 export const LEVEL = asked ? usual : after(usual, killed);
-if (LEVEL !== usual) keep(LEVEL), choose(null); // it would be closed again and again
+/** The phone has just closed the page: this level is not to be left upwards, as it says nothing before it does that again. */
+const closed = HANDHELD && !asked && killed?.ago < 120;
+if (LEVEL !== usual || closed) keep(LEVEL, { lost: true });
+if (LEVEL !== usual) choose(null); // it would be closed again and again
 /** Whether this level is only tried, because it had time to spare on the one below, or for the name of its card: one that turns out to be too much is left at once, see picture/pace.js. */
 export const TRIAL = !asked && !chosen && (!!known.trial || (LEVEL === 'ultra' && known.level !== LEVEL));
 /** What the level was decided by, unless it is `chosen`: for ui/tech.js. */
@@ -120,7 +129,7 @@ export const WHY = LEVEL !== usual ? 'fell' : LEVELS[asked] ? 'asked' : known.le
 export const found = () => known.level === LEVEL;
 
 /** Phones get smaller pictures: a third of the download and a quarter of the memory. */
-export const LIGHT = LEVEL === 'light' || LEVEL === 'least';
+export const LIGHT = LEVEL === 'light' || LEVEL === 'least' || LEVEL === 'bare';
 export const SMALL = LEVEL === 'phone' || LIGHT;
 /** Safari, and every browser on iPhones and iPads: shaders that are asked for while the rest still loads cost it its graphics. On 24 Dec 2026 a Mac lost them
     that way half a minute into the loading, at every level it tried, as iPhones had. And a page on an iPhone gets little memory, and loses them too when it wants much at once. */
@@ -208,15 +217,15 @@ export function restart(why = 'card', going = false) {
 
 /** From the next time the page opens, one level less: that one, or false if there is none. lost: because the graphics are gone, and not because it was slow. Then a level that somebody has chosen goes as well, or they would never get back into the game.
     One that had climbed to this level stays away from it for a day, and after the next time for two, then four, or it would be up and down for ever. */
-export function lower(lost = known.lost) {
+export function lower(lost = known.lost || closed) {
   const level = BELOW[LEVEL], waits = TRIAL || known.climbed ? Math.min(14, 2 * known.waits || 1) : 0;
   if (level && lost && !asked) choose(null);
   return !!level && !asked && keep(level, { waits, ...(lost && { lost }) });
 }
 /** It has time to spare: one level more from the next time on, to see whether it can. False if that is not to be tried. */
 export function higher() {
-  const level = ABOVE[LEVEL], { lost, waits = 0, at } = known;
-  return !!level && !asked && !chosen && !HANDHELD && !lost && !(Date.now() - at < waits * DAY) && keep(level, { waits, climbed: true, trial: true });
+  const level = (HANDHELD ? CLIMBS : ABOVE)[LEVEL], { lost = closed, waits = 0, at } = known;
+  return !!level && !asked && !chosen && !lost && !(Date.now() - at < waits * DAY) && keep(level, { waits, climbed: true, trial: true });
 }
 /** And it can. */
 export const settle = () => !asked && keep(LEVEL, { waits: known.waits, climbed: true });

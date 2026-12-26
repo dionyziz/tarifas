@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 Object.assign(globalThis, { matchMedia: () => ({ matches: false }), location: { search: '?q=low' } });
-const { after, byCard, byChip } = await import('../level.js');
+const { after, BELOW, byCard, byChip, LEVELS } = await import('../level.js');
 
 test('weak phones begin with less to draw, the others do not', () => {
   for (const name of ['ANGLE (Qualcomm, Adreno (TM) 618, OpenGL ES 3.2)', 'Adreno (TM) 540, or similar', 'ANGLE (ARM, Mali-G68, OpenGL ES 3.2)', 'Mali-G57 MC2', 'Mali-G615 MC2', 'Mali-T880', 'PowerVR Rogue GE8320']) assert.equal(byChip(name), 'light', name);
@@ -19,6 +19,9 @@ test('and computers go by their card', () => {
     ['medium', 'NVIDIA GeForce GT 1030', 'NVIDIA GeForce MX150', 'AMD Radeon 780M Graphics', 'AMD Radeon(TM) 890M Graphics', 'Intel(R) Arc(TM) Graphics', 'Intel(R) Graphics'],
     ['low', 'AMD Radeon(TM) Graphics', 'AMD Radeon (TM) Graphics', 'AMD RadeonT 610M', 'AMD Radeon 740M Graphics', 'AMD Radeon(TM) Vega 8 Graphics', 'AMD Radeon R7 Graphics', 'AMD Radeon(TM) R5 M330', 'Intel(R) Iris(R) Xe Graphics'],
   ]) for (const name of names) assert.equal(byCard(windows(name.split(' ')[0], name)), level, name);
+});
+test('from every level there is a way down, and each has less to draw than the one above', () => {
+  for (const top of ['high', 'phone']) { let l = top, n = 0; while (BELOW[l]) { const [q, less] = [LEVELS[l], LEVELS[BELOW[l]]]; for (const k of ['radius', 'detail', 'cars', 'traffic', 'people', 'skyline', 'most']) assert.ok(less[k] <= q[k] || l === 'low' || !q[k], `${k}: ${BELOW[l]}, ${l}`); l = BELOW[l], n++; } assert.deepEqual([l, n], ['bare', top === 'high' ? 5 : 3]); }
 });
 test('a phone that closed the game for want of memory comes back with less, a computer does not', () => {
   const now = { after: 137, ago: 7 };
@@ -146,6 +149,40 @@ test('half of the players are in a trial, always the same ones, also where the b
   }
 });
 
+test('a phone climbs back as well, but not once it has lost its graphics or closed the page', async () => {
+  let n = 0, kept = {}, once = {};
+  const KEY = 'tarifas-level', was = Object.getOwnPropertyDescriptor(globalThis, 'navigator'), phone = { vendor: 'Apple Computer, Inc.', platform: 'iPad', userAgent: 'CPU iPhone OS 18_7 like Mac OS X Version/27.1', maxTouchPoints: 5 };
+  const opens = async () => ((location.search = ''), Object.defineProperty(globalThis, 'navigator', { value: phone, configurable: true }), import('../level.js?phones' + n++)), begins = (level, more) => (kept = { [KEY]: JSON.stringify({ level, at: Date.now(), ...more }) });
+  const media = globalThis.matchMedia;
+  try {
+    globalThis.matchMedia = () => ({ matches: true });
+    globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => void (kept[k] = String(v)), removeItem: (k) => delete kept[k] };
+    globalThis.sessionStorage = { getItem: (k) => once[k] ?? null, setItem: (k, v) => void (once[k] = String(v)), removeItem: (k) => delete once[k] };
+    begins('least', { waits: 0 });
+    for (const to of ['light', 'phone']) {
+      assert.equal((await opens()).higher(), to);
+      const p = await opens();
+      assert.deepEqual([p.LEVEL, p.TRIAL, p.settle()], [to, true, to]);
+    }
+    assert.equal((await opens()).higher(), false, 'there is none above');
+    assert.equal((await opens()).lower(), 'light');
+    assert.equal((await opens()).higher(), false, 'not on the same day');
+    begins('light', { waits: 0, lost: true });
+    assert.equal((await opens()).higher(), false, 'it lost its graphics');
+    for (const [level, then] of [['phone', 'light'], ['least', 'least']]) {
+      begins(level, { waits: 0 }), (once['tarifas-open'] = JSON.stringify({ since: Date.now() - 3e5, at: Date.now() - 5e3 }));
+      let p = await opens();
+      assert.deepEqual([p.LEVEL, p.higher()], [then, false], 'the phone has just closed it');
+      delete once['tarifas-open'];
+      p = await opens();
+      assert.deepEqual([p.LEVEL, p.higher()], [then, false], 'and may do so again');
+    }
+  } finally {
+    delete globalThis.localStorage, delete globalThis.sessionStorage;
+    globalThis.matchMedia = media;
+    if (was) Object.defineProperty(globalThis, 'navigator', was);
+  }
+});
 test('a computer climbs back a level at a time, and one that it cannot take is left alone for longer every time', async () => {
   let n = 0, kept = {};
   const KEY = 'tarifas-level', was = Object.getOwnPropertyDescriptor(globalThis, 'navigator'), mac = { vendor: '', platform: 'MacIntel', userAgent: 'Firefox', maxTouchPoints: 0 };
@@ -190,7 +227,7 @@ test('a computer climbs back a level at a time, and one that it cannot take is l
     begins('low');
     assert.equal((await opens('?q=low')).higher(), false, 'whoever asks for a level gets that one');
     begins('light');
-    assert.equal((await opens('', { maxTouchPoints: 5 })).higher(), false, 'an iPad that says it is a Mac');
+    assert.equal((await opens('', { maxTouchPoints: 5 })).higher(), 'phone', 'an iPad that says it is a Mac');
     globalThis.localStorage = { getItem: () => kept[KEY], setItem: () => { throw new Error('not allowed'); } };
     begins('low');
     assert.equal((await opens()).higher(), false, 'nothing can be kept');

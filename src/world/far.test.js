@@ -75,6 +75,8 @@ test('a phone has only what it sees, gets more where it drives, and lets go of t
   await settle(far, () => far.look(-3000, 3000, 900));
   for (const s of far.squares) assert.ok(s.g.instanceCount <= s.have && (Math.hypot(s.x + 3000, s.z - 3000) - s.r > 900 || s.g.instanceCount === s.n));
   assert.ok(Math.abs(have() - first) < 0.3 * whole());
+  far.look(-3000, 3000, 900, 0.4);
+  for (const s of far.squares) assert.ok(s.g.instanceCount <= Math.ceil(s.n * 0.4), 'the lowest level sees the largest ones only');
 });
 
 test('a file that does not come is asked for again, and nothing else waits for it', async () => {
