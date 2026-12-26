@@ -40,7 +40,7 @@ export function* rows(nav, t) {
 }
 /** Puts them into the network, with all that Nav and Flow would have worked out about them from the whole map. all: the streets, to be taken out again. */
 function* enter(nav, t, all) {
-  const X = sums(t.x), Z = sums(t.z), own = sums(t.i), key = (k, back) => (back ? -1 - own[k] : own[k]), stops = new Map();
+  const X = sums(t.x), Z = sums(t.z), own = sums(t.i), key = (k, back) => (back ? -1 - own[k] : own[k]), stops = new Map(), after = new Map(t.after?.map(([k, dir, ph]) => [own[k], { [dir]: ph }]));
   const N = X.map((x, k) => ({ x: x / 10, z: Z[k] / 10, cl: 0, axis: 0, out: [], hw: t.w[k] / 10, all: [], ...(t.deg[k] && { deg: t.deg[k] }) }));
   for (const [k, cl, axis, cross, split] of t.lights) Object.assign(N[k], { cl, axis, cross: !!cross, ...(split && { split }) });
   sums(t.n).forEach((n, k) => (nav.nodes[n] ??= N[k]));
@@ -49,6 +49,7 @@ function* enter(nav, t, all) {
   for (const [i, ...row] of rows(nav, t)) {
     const e = nav.street(i, ...row);
     if (stops.has(i)) e.stop = stops.get(i);
+    if (after.has(i)) e.after = after.get(i);
     all.push(nav.link(e));
     yield;
   }

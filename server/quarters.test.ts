@@ -107,7 +107,7 @@ test('whoever runs into a car stops it, whichever quarter it is in', async () =>
     const seen = (s as any).seen.get(d.c.n), { v } = d.c;
     s.hit(d.d.id, seen.id);
     await go(1.5);
-    const c = cars().find((c) => c.n === d.c.n);
+    const c = [...cars(), ...(s as any).come.flat()].find((c) => c.n === d.c.n); // one that goes over a border just now is with neither of the two
     assert.ok(c.struck > 0 && c.v < Math.max(1, v - 10), `${at}: ${c.struck}, from ${v} to ${c.v}`); // 9 m/s less in a second
     Object.assign(d.d, { x, z });
   }
