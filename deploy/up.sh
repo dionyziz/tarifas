@@ -195,7 +195,7 @@ USER node" || return 1
 # A city server has a version of its own: whatever it is made of, and what it is told
 made() { # <city> <the files of its map>
   { git ls-tree -r HEAD server lib db/schema.ts package-lock.json deploy/Dockerfile deploy/compose.yaml \
-    src/breathe.js src/files.js src/version.js src/game/{adpcm,agenda,asks,breath,check,clock,decks,doors,errands,fine,flow,lens,lines,nav,onair,out,sheets,shut,squares,tales,tram,wire}.js src/world/halfup.js src/here/node.js src/cities/signs.js src/cities/"$1"/{city,closed,doors,lifts,lines,narrow,port,roads}.js tools/{geo,grid}.mjs "${@:2}"; cat "$SRV/env"; } | sha256sum | cut -c1-12
+    src/breathe.js src/files.js src/version.js src/game/{adpcm,agenda,asks,breath,check,clock,decks,doors,errands,fine,flow,lens,lines,nav,onair,out,sheets,shut,squares,tales,tram,walls,wire}.js src/world/halfup.js src/here/node.js src/cities/signs.js src/cities/"$1"/{city,closed,doors,lifts,lines,narrow,port,roads}.js tools/{geo,grid}.mjs "${@:2}"; cat "$SRV/env"; } | sha256sum | cut -c1-12
 }
 
 # The other cities, each with a server of its own next to that of Athens. They change after it and by themselves: when one of them does not start, everything else is online already, and it stays as it was.
