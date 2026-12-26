@@ -235,8 +235,9 @@ function lettering(signs, mats) {
     rows.push([s, x, y, w]);
     x += w;
   }
+  const tall = 2 ** Math.ceil(Math.log2(y + R)); // kept, because fit() below may empty the canvas
   can.width = W;
-  can.height = 2 ** Math.ceil(Math.log2(y + R));
+  can.height = tall;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   for (const [s, u, v, w] of rows) {
@@ -257,7 +258,7 @@ function lettering(signs, mats) {
     for (const [a, b] of [[-1, -0.5], [1, -0.5], [1, 0.5], [-1, 0.5]]) {
       p.push(L.x + s[1] / 100 + d * a * half, L.y + s[2] / 100 + b * h, L.z + s[3] / 100 - c * a * half);
       n.push(c, 0, d);
-      uv.push((u + ((a + 1) / 2) * w) / W, 1 - (v + (0.5 - b) * R) / can.height);
+      uv.push((u + ((a + 1) / 2) * w) / W, 1 - (v + (0.5 - b) * R) / tall);
       glow.push(s[7]);
     }
     idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
@@ -268,11 +269,7 @@ function lettering(signs, mats) {
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setAttribute('glow', new THREE.Float32BufferAttribute(glow, 1));
   geo.setIndex(idx);
-  const m = new THREE.Mesh(geo, mats.lit('lettering', new THREE.MeshStandardMaterial({ map, transparent: true, alphaTest: 0.02, depthWrite: false, roughness: 0.6, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow; varying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight; varying float vGlow;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * uNight * (.12 + vGlow * 1.2);');
-  }));
+  const m = new THREE.Mesh(geo, mats.thin({ map, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, { shine: 1 }));
   m.name = 'lettering';
   m.receiveShadow = true;
   return m;

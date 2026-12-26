@@ -233,7 +233,7 @@ export class Cabin {
     ab.g.textAlign = 'center';
     ab.g.fillStyle = '#fff';
     ab.g.fillText('ΑΕΡΟΣΑΚΟΣ', 128, 36);
-    const abm = add(new THREE.PlaneGeometry(0.062, 0.0116), new THREE.MeshStandardMaterial({ color: 0x77777a, alphaMap: ab.t, transparent: true, roughness: 0.6 }), 0.5655, 0.905, 0.62);
+    const abm = add(new THREE.PlaneGeometry(0.062, 0.0116), pane({ color: 0x77777a, map: ab.t, roughness: 0.6 }), 0.5655, 0.905, 0.62);
     abm.rotation.set(0, -Math.PI / 2 - 0.2, 0, 'YXZ');
     abm.rotateX(-0.95);
     abm.castShadow = false;
@@ -480,8 +480,9 @@ export class Cabin {
     cup.liquid.position.y = 0.006;
     cup.liquid.castShadow = cup.liquid.receiveShadow = cup.liquid.userData.loose = true;
     cup.add(cup.liquid);
-    const clear = pane({ color: 0xffffff, opacity: 0.2, roughness: 0.08, clearcoat: 1, side: THREE.DoubleSide });
-    add(new THREE.CylinderGeometry(0.0378, 0.0273, 0.111, 40, 1, true), pane({ color: 0xffffff, opacity: 0.04, roughness: 0.08, clearcoat: 1, side: THREE.DoubleSide }), 0, 0.0605, 0, cup).castShadow = false;
+    // one looks through both of its walls: nothing is written into the depth, and pack() gives the inside
+    const plastic = (opacity) => Object.assign(pane({ color: 0xffffff, opacity, roughness: 0.08, clearcoat: 1, depthWrite: false }), { userData: { sheer: true } }), clear = plastic(0.2);
+    add(new THREE.CylinderGeometry(0.0378, 0.0273, 0.111, 40, 1, true), plastic(0.04), 0, 0.0605, 0, cup).castShadow = false;
     add(new THREE.SphereGeometry(0.0385, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.72, 1), clear, 0, 0.116, 0, cup).castShadow = false;
     add(new THREE.TorusGeometry(0.0392, 0.0018, 8, 40).rotateX(Math.PI / 2), clear, 0, 0.116, 0, cup).castShadow = false;
     add(new THREE.CylinderGeometry(0.003, 0.003, 0.17, 12), M.rubber, 0.004, 0.125, 0.006, cup).rotation.z = -0.1;

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { STONE as MASONRY, WEAVE } from '../../world/grain.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { U } from '../../world/materials.js';
+import { U, white } from '../../world/materials.js';
 import { SMALL } from '../../level.js';
 import { place, TOMB } from '../../street/drill.js';
 import { monument } from './tomb.js';
@@ -45,15 +45,12 @@ function flagMaterial(mats) {
   g.fillStyle = '#f4f5f7', g.fillRect(80, 0, 40, 200), g.fillRect(0, 80, 200, 40);
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
-  return mats.lit('flag', new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, roughness: 0.8 }), (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
-      float along = uv.x; transformed.z += sin(along * 7. - uTime * 4.2 + modelMatrix[3].x) * .16 * along + sin(along * 13. - uTime * 6.1 + uv.y * 2.) * .05 * along; transformed.y -= along * along * .22;`);
-  }, { relief: [WEAVE, 0.12, 0.3, 0.2] });
+  return mats.solid('flag', { roughness: 0.8 }, [WEAVE, 0.12, 0.3, 0.2], map);
 }
 
 /** In steps: see breathe.js. */
 export function* dressSyntagma(scene, city, mats) {
-  const H = (x, z) => city.H(x, z) + 0.14, stone = mats.lit('dressing', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, side: THREE.DoubleSide }), null, { relief: [MASONRY, 0.8, 0.22, 0.35] });
+  const H = (x, z) => city.H(x, z) + 0.14, stone = mats.solid('smooth', { roughness: 0.62 }, [MASONRY, 0.8, 0.22, 0.35]);
   const glows = [], globes = [];
   const MARBLE = 0xddd6c8, IRON = 0x23292a;
 
@@ -66,14 +63,9 @@ export function* dressSyntagma(scene, city, mats) {
   fountain.position.set(fx, fy, fz);
   scene.add(fountain);
   const water = new THREE.Group();
-  const pond = mats.lit('pond', new THREE.MeshStandardMaterial({ color: 0x2c5558, roughness: 0.06, metalness: 0.1 }), (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying vec3 vP;').replace('#include <normal_fragment_maps>', `
-      float r = length(vP.xz); vec2 o = vP.xz / max(r, .1) * cos(r * 9. - uTime * 6.) * .10 + vec2(sin(vP.x * 11. + uTime * 3.), cos(vP.z * 13. - uTime * 2.6)) * .06;
-      normal = normalize((viewMatrix * vec4(o.x, 1., o.y, 0.)).xyz);`);
-  });
+  const pond = mats.solid('pond', { color: 0x2c5558, roughness: 0.06, metalness: 0.1 });
   for (const [r, y] of [[6.1, 0.48], [2.1, 1.98], [1.0, 3.05]]) {
-    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), pond);
+    const m = new THREE.Mesh(white(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2)), pond);
     m.position.y = y;
     m.receiveShadow = true;
     water.add(m);
@@ -130,7 +122,7 @@ export function* dressSyntagma(scene, city, mats) {
   yield;
   const wall = W.mesh(stone);
   scene.add(L.mesh(stone), wall);
-  const flag = new THREE.PlaneGeometry(2.7, 1.8, 18, 6).translate(1.4, 0, 0), fm = flagMaterial(mats);
+  const flag = white(new THREE.PlaneGeometry(2.7, 1.8, 18, 6).translate(1.4, 0, 0)), fm = flagMaterial(mats);
   const fly = (pos, k = 1) => {
     const m = new THREE.Mesh(flag, fm);
     m.position.copy(pos);

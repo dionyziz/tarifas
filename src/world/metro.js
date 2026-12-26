@@ -318,7 +318,7 @@ function place(works, S, { stations, open, tracks = [] }, H, nav, { rocks, glows
 /** The metro of the city. What comes back is brought up to date by the city, as it does with its trees. */
 export async function addMetro(scene, city, mats, nav) {
   const rail = await load('map/rail.json', 'json'), S = sheet(rail.stations), { H } = city;
-  const mat = buildMaterial(mats, S.map), glass = mats.lit('pane', new THREE.MeshStandardMaterial({ color: 0xa9c9c2, transparent: true, opacity: 0.26, roughness: 0.06, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false }));
+  const mat = buildMaterial(mats, S.map), glass = mats.thin({ color: 0xa9c9c2, opacity: 0.26, roughness: 0.06, metalness: 0.1 });
   const works = new Works(scene, mat, glass);
   place(works, S, rail, H, nav, { rocks: city.rocks, glows: city.dressing.glows });
   works.trains = new Trains(scene, buildMaterial(mats, S.map, true), S.cell, rail.open, H);

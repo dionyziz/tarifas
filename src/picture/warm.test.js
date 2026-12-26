@@ -9,7 +9,7 @@ globalThis.MessageChannel = class {
   port1 = {};
   port2 = { postMessage: () => setImmediate(() => this.port1.onmessage()) };
 };
-const { ahead, foremost, handEarly } = await import('../warm.js'), { Quad, quads } = await import('./quad.js');
+const { ahead, bring, foremost, handEarly, SLOWLY } = await import('../warm.js'), { Quad, quads } = await import('./quad.js');
 
 test('the shaders of a scene are asked for once, at the right target, and what comes later by itself', async () => {
   const scene = new THREE.Scene(), camera = new THREE.Camera(), target = {}, asked = [];
@@ -78,6 +78,40 @@ test('what the start does not wait for is not asked for ahead of it', async () =
   assert.deepEqual(asked, ['house']);
   await ahead(renderer, null, scene, null);
   assert.deepEqual(asked, ['house', 'cab', 'hill'], 'whoever waits for all of them gets them all');
+});
+
+test('where the picture stops for each shader only what is named comes later: nobody drives into a car that is not there yet', async () => {
+  const { spare } = await import('../warm.js'), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100), asked = [];
+  const put = (name, more) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ name }));
+    m.position.z = 5; // behind the camera
+    m.material.userData = { ...more };
+    m.material.customProgramCacheKey = () => name;
+    scene.add(m);
+    return m;
+  };
+  put('sign'), put('car', { moves: true }), put('house').visible = false, put('paint');
+  assert.deepEqual(spare([[null, scene, camera]], SLOWLY).map((m) => m.name), ['paint', 'sign']);
+  await ahead({ setRenderTarget() {}, compile: (list) => list.traverse((o) => asked.push(o.material.name)) }, null, scene, null, SLOWLY);
+  assert.deepEqual(asked, ['car', 'house'], 'and the rest is made before the start, in sight or not');
+});
+
+test('and it comes one after the other, each when the cab stands, unless it needs no new shader', async () => {
+  const scene = new THREE.Scene(), said = [], programs = [], gl = { TIMEOUT_EXPIRED: 1, fenceSync: () => ({}), flush() {}, deleteSync() {}, isContextLost: () => false, clientWaitSync: () => 0 };
+  const renderer = {
+    info: { programs }, extensions: { has: () => false }, getContext: () => gl, getRenderTarget: () => null, setRenderTarget() {}, properties: { get: () => ({}) },
+    compile: (list) => list.traverse(({ material: m }) => (said.push('make ' + m.name), programs.some((p) => p.cacheKey === 'x,' + m.name) || programs.push({ cacheKey: 'x,' + m.name }))),
+  };
+  const all = ['paint', 'sign', 'sign'].map((name) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ name }));
+    m.material.customProgramCacheKey = () => name, m.material.visible = false;
+    scene.add(m);
+    return m.material;
+  });
+  const { made } = await bring(renderer, () => [[null, scene, null]], new Set(all), async (again) => said.push(again ? 'again' : 'stand', all.filter((m) => m.visible).length));
+  assert.deepEqual(said, ['stand', 0, 'make paint', 'stand', 1, 'make sign', 'again', 2, 'make sign']);
+  assert.ok(all.every((m) => m.visible));
+  assert.equal(made.n, 2), assert.deepEqual(made.long.map(([name]) => name).sort(), ['paint', 'sign']);
 });
 
 test('while nobody sees the picture there is nothing of it but a dot, whatever the window does', async () => {
