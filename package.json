@@ -36,7 +36,7 @@
     "city": "tsx server/index.ts",
     "robots": "tsx tools/robots.ts",
     "watch": "tsx tools/watch.ts",
-    "test": "tsx --no-wasm-code-gc --test server/*.test.ts lib/*.test.ts src/*/*.test.js src/cities/*/*.test.js",
+    "test": "tsx --no-wasm-code-gc --test server/*.test.ts lib/*.test.ts src/*.test.js src/*/*.test.js src/cities/*/*.test.js",
     "names": "node tools/names.mjs",
     "db": "node tools/db.mjs",
     "pieces": "node tools/pieces.mjs",

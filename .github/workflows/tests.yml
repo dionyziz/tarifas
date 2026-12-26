@@ -18,7 +18,7 @@ jobs:
       matrix:
         include: # together they are what `npm test` runs
           - { part: driving, files: "src/game/*.test.js" }
-          - { part: city and picture, files: "{src/!(game),src/cities/*}/*.test.js" }
+          - { part: city and picture, files: "{src,src/!(game),src/cities/*}/*.test.js" }
           - { part: server, files: "{server,lib}/*.test.ts" }
     steps:
       # It takes half a minute. Once it hung for good, and all that was merged after it had to wait: so there is a limit, and a second try
