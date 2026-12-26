@@ -23,6 +23,9 @@ export const RATE = 1.07;
 /** Of every payment: the VAT that is in the price, which Stripe pays for us (that of Greece: hardly anybody buys from elsewhere), and what Stripe keeps, 1.5% for the card and 3.5% for being the seller (lib/pay.ts). */
 export const VAT = 0.24, FEE = { each: 0.25, part: 0.05 };
 
+/** What is left of a payment, in euros, after the VAT in it and what Stripe keeps. */
+export const kept = (cents: number) => cents / 100 / (1 + VAT) - FEE.each - (cents / 100) * FEE.part;
+
 /** The letters that drivers said, by day, to go with the counts in `usage`. */
 export const heard = sql`select (created_at at time zone 'Europe/Athens')::date as day, 'said:letters' as key, sum(length(text))::int as n from answers where not typed group by 1`;
 /** What Claude and ElevenLabs took, in dollars. used: the counts of a day, by key. */
@@ -30,6 +33,17 @@ export const spent = (used: Record<string, number>) => ({
   claude: Object.entries(PRICE).reduce((sum, [what, price]) => sum + ((used['used:' + what] || 0) * price) / 1e6, 0),
   voice: ((used['used:voice-letters'] || 0) * VOICE) / 1e6 + ((used['said:letters'] || 0) / PACE / 3600) * EAR + ((used['used:air-ms'] || 0) / 3600e3) * AIR,
 });
+
+/** Over how many days, today included, the price of an answer is taken. */
+export const LATELY = 7;
+/** What one answer of a passenger costs, in euros: all that Claude and ElevenLabs took in the last days, at the prices above, by the answers of those days. The questions from the news and the wireless between drivers are in it as well: nobody counts them apart, and they are little. Null: nobody has been answered in those days. */
+export async function answer(): Promise<number | null> {
+  const used = await rows<{ key: string; n: number }>(sql`
+    select key, sum(n)::float8 as n from (select day, key, n from usage where key like 'used:%' union all ${heard} union all select (created_at at time zone 'Europe/Athens')::date, 'said', count(*)::int from answers group by 1) u
+    where day > ${today} - ${LATELY}::int group by key`);
+  const u = Object.fromEntries(used.map((r) => [r.key, r.n])), { claude, voice } = spent(u);
+  return u.said ? (claude + voice) / RATE / u.said : null;
+}
 
 /** A day's part of what is paid by the month, in euros. */
 const part = (month: number) => (month * 12) / 365 / RATE;

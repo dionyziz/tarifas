@@ -224,13 +224,13 @@ export class Market {
       for (const mesh of d.group.children) {
         const kind = mesh.isInstancedMesh ? V.material.indexOf(mesh.material) : -1;
         if (kind < 0) continue;
-        const M = mesh.instanceMatrix.array, blob = d.group.children[d.group.children.indexOf(mesh) + 1], lod = V.lods[kind] ?? V.lods[0] /* one for all kinds with the real cars */, more = [...lod.groups].find((q) => q.mesh === mesh);
+        const blob = d.group.children[d.group.children.indexOf(mesh) + 1], lod = V.lods[kind] ?? V.lods[0] /* one for all kinds with the real cars */, all = [...lod.groups].find((q) => q.mesh === mesh), M = all.src; // the mesh itself has them in another order all the time
         for (let i = 0; i < M.length; i += 16) {
           const x = M[i + 12] + ox, z = M[i + 14] + oz, hit = nav.nearest(x, z, 7, (e) => o.edges.has(e));
           if (hit && hit.d < hit.e.hw + 1.2) {
             let at = -1;
             for (let k = 0; k < S.length; k += 3) if (Math.abs(S[k] - x) < 0.3 && Math.abs(S[k + 1] - z) < 0.3) at = k;
-            found.push({ d, x, z, h: S[at + 2] ?? 0, S, at, off: false, o, move: (y) => { for (const A of [M, blob?.instanceMatrix?.array, more?.src]) if (A) A[i + 13] += y; mesh.instanceMatrix.needsUpdate = true; if (blob?.instanceMatrix) blob.instanceMatrix.needsUpdate = true; lod.dirty = true; } });
+            found.push({ d, x, z, h: S[at + 2] ?? 0, S, at, off: false, o, move: (y) => { for (const A of [M, blob?.instanceMatrix?.array]) if (A) A[i + 13] += y; if (blob?.instanceMatrix) blob.instanceMatrix.needsUpdate = true; all.stale = lod.dirty = true; } });
           }
           if (i % 320 === 0) yield;
         }

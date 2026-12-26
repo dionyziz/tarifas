@@ -6,7 +6,7 @@ import { FAR } from '../cities/athens/gone.js';
 import { LOW } from '../cities/athens/known.js';
 
 const raw = readFileSync(new URL('../../public/map/far.bin', import.meta.url)), all = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2), read = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')), groups = read('../../public/map/far.json');
-const { famous, houses } = await import('../../tools/pieces.mjs'), { Far } = await import('./far.js'), { Landmarks } = await import('./landmarks.js');
+const { famous, houses } = await import('../../tools/pieces.mjs'), { Afar, Far, quarters } = await import('./far.js'), { Landmarks } = await import('./landmarks.js');
 
 const files = houses(all, groups), bytes = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
 const settle = async (far, see) => { for (let k = 0; k < 40; k++) see(), await new Promise((go) => setTimeout(go)); };
@@ -28,6 +28,39 @@ test('with all its files a square has the same houses as the map, the largest fi
     assert.ok(got.every((b, i) => !i || size(b) <= size(got[i - 1])), `square ${k}`);
     assert.deepEqual(got.map(String).sort(), due.map(String).sort());
   }
+});
+
+test('in four, a square has the same houses, and as many of the largest', async () => {
+  const { far, seen } = await start();
+  far.calm = true;
+  await settle(far, () => far.look(0, 0, 1e5));
+  for (const [A, B] of [...seen.values()].filter(([A]) => A.length > 2000).slice(0, 5)) {
+    const parts = quarters(A, B), n = A.length / 4, row = (a, b, i) => [...a.subarray(i * 4, i * 4 + 4), ...b.subarray(i * 4, i * 4 + 4)].join();
+    assert.equal(parts.length, 4);
+    for (const most of [0, 1, Math.floor(n / 7), n - 1, n]) {
+      const got = parts.flatMap((p) => Array.from({ length: p.upTo(most) }, (_, i) => row(p.A, p.B, i))), due = Array.from({ length: most }, (_, i) => row(A, B, i));
+      assert.deepEqual(got.sort(), due.sort());
+    }
+    for (const { A: a, B: b, ball: [x, y, z, r] } of parts) for (let i = 0; i < a.length; i += 4) for (const up of [-0.5, b[i + 1] / 10 - 0.5]) {
+      assert.ok(Math.hypot(a[i] / 5 - x, b[i + 2] / 10 + up - y, a[i + 1] / 5 - z) + Math.hypot(a[i + 2], a[i + 3]) / 20 < r * 1.45 && Math.hypot(a[i] / 5 - x, b[i + 2] / 10 + up - y, a[i + 1] / 5 - z) <= r + 1e-3, 'a house outside its ball');
+    }
+  }
+});
+
+test('the few houses of the squares far away are drawn together, those in the picture', () => {
+  // the test runs as a computer, where they stay with their squares: this is what a phone's list looks like
+  const square = (x, z, many) => ({ x, z, r: 700, many, first: [new Float32Array(400).fill(x), new Float32Array(400).fill(z)] }), few = [square(3000, 0, 30), square(-3000, 0, 40), square(3000, 900, 5)], made = [], gone = [];
+  const far = { few, news: 1 }, all = new Afar(far, (A, B) => { const m = { A, geometry: { attributes: { iA: attribute(A), iB: attribute(B) } } }; made.push(m); return m; }, (m) => gone.push(m)), attribute = (array) => ({ array, ranges: [], clearUpdateRanges() { this.ranges = []; }, addUpdateRange(from, n) { this.ranges.push([from, n]); } });
+  const ahead = { x: 0, z: 0, fx: 1, fz: 0, sin: 0.5, cos: 0.87, far: 1e5 };
+  all.sort([ahead], true), all.show(0);
+  assert.ok(made.length === 1 && made[0].visible && made[0].geometry.instanceCount === 35);
+  assert.deepEqual([made[0].A[0], made[0].A[34 * 4], made[0].A[35 * 4]], [3000, 3000, 0]);
+  assert.deepEqual(made[0].geometry.attributes.iA.ranges, [[0, 140]]);
+  all.show(1), assert.ok(!made[0].visible, 'the mirror has them');
+  few.push(square(2500, 0, 90)), all.sort([ahead], false), assert.equal(made[0].geometry.instanceCount, 35);
+  far.news++, all.sort([ahead], false), assert.ok(made.length === 2 && gone[0] === made[0] && made[1].geometry.instanceCount === 125);
+  all.sort([{ ...ahead, fz: 1, fx: 0 }], true), all.show(0);
+  assert.equal(made[1].geometry.instanceCount, 0), assert.ok(!made[1].visible);
 });
 
 test('a phone has only what it sees, gets more where it drives, and lets go of the rest', async () => {

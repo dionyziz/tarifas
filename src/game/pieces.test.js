@@ -16,7 +16,7 @@ const start = async (spot) => { const pieces = new Pieces(new Nav(), get); await
 const quiet = async (pieces) => { while (pieces.work.length || [...pieces.here.values()].some((q) => !q.in)) await new Promise((go) => setTimeout(go, 1)); };
 
 /** A street or a junction as text, without what others have worked out about it. */
-const street = (e) => JSON.stringify([e.i, e.a, e.b, e.cls, e.name, e.one, e.hw, e.speed, e.main, e.lanes, e.pts, e.cum, e.walk, e.kerbside, e.sides, e.up, e.bus, e.wire, e.len, e.fwd, e.bwd, e.contra, e.free, ...[1, -1].map((d) => e.stop?.[d] && [e.stop[d].s.toFixed(3), e.stop[d].cl, e.stop[d].ph])]);
+const street = (e) => JSON.stringify([e.i, e.a, e.b, e.cls, e.name, e.one, e.hw, e.speed, e.main, e.lanes, e.pts, e.cum, e.walk, e.kerbside, e.sides, e.up, e.bus, e.wire, e.len, e.fwd, e.bwd, e.contra, e.free, e.after, ...[1, -1].map((d) => e.stop?.[d] && [e.stop[d].s.toFixed(3), e.stop[d].cl, e.stop[d].ph])]);
 const junction = (n) => JSON.stringify([n.x, n.z, n.cl, n.axis, n.hw, n.deg || 0, n.cross ?? false, n.split ?? 0, ...[n.out, n.buses].map((l) => (l?.length ? l.map((o) => [o.e.i, o.dir, o.to]) : 0)), n.all.map((e) => e.i)]);
 const squares = (nav) => new Map([...nav.hash.m].map(([k, l]) => [k, l.map((v) => `${v.e.i}:${v.k}`).join()]));
 const decks = (nav) => [...nav.decks.cells].map(([k, l]) => `${k} ${l.map((e) => e.i).sort((a, b) => a - b)}`).sort(); // where something runs over something else

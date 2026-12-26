@@ -11,7 +11,7 @@ const { Fares, RANKS } = await import('./fares.js');
 function cab(done, state = 'free') {
   const none = () => {}, car = { x: 0, z: 0, h: 0, v: 0, travel: 500 }, people = { actors: [], side: (e) => [e.x, e.z, 1, 0] };
   const nav = { nearest: (x, z) => ({ e: { x, z, len: 100, one: 1, name: 1 }, s: 50, x, z }), names: {} };
-  const f = Object.assign(Object.create(Fares.prototype), { t: 10, state, stopFor: 0, stars: [], done, good: done, hail: [], empty: 0, unseen: 0, wait: 99, bound: null, answers: {}, detour: { update: none }, converse: none, riding: none, expect: none });
+  const f = Object.assign(Object.create(Fares.prototype), { t: 10, state, stopFor: 0, stars: [], done, good: done, hail: [], empty: 0, unseen: 0, wait: 99, bound: null, shift: 0, lately: ['Syntagma'], answers: {}, detour: { update: none }, converse: none, riding: none, expect: none });
   f.g = { car, nav, people, hud: { prompt: none }, sound: { say: none }, weather: { rain: 0 }, cabin: {}, record: { note: none }, first: { on: false } };
   return f;
 }
@@ -34,6 +34,12 @@ test('somebody new soon finds one ahead, everybody else only after a while', () 
   const next = (done) => { const f = alone(cab(done)); f.addHailer = ((add) => function (min, ...o) { return min === 80 ? add.call(this, min, ...o) : null; })(f.addHailer); return pass(f, 260)[0]; };
   assert.ok(next(0) < 8, 'the first one');
   for (const r of RANKS) { const t = next(r.from || 1); assert.ok(t > r.quiet && t < r.quiet + 8, `${r.el}: ${t} s`); }
+});
+test('nor does somebody wait who has driven for long, but never here', () => {
+  const first = (o) => { const f = alone(Object.assign(cab(40), o)); f.addHailer = ((add) => function (min, ...o) { return min === 80 ? add.call(this, min, ...o) : null; })(f.addHailer); return pass(f, 30)[0]; };
+  assert.ok(first({ lately: [] }) < 8, 'the first one in a new city');
+  assert.equal(first({ lately: [], shift: 1 }), undefined, 'the second one');
+  assert.equal(first({}), undefined, 'where they have driven before');
 });
 test('those left over from the first search do not make the second one easy', () => {
   const f = cab(0, 'ride');

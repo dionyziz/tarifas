@@ -82,7 +82,7 @@ async function driver(nav, x, z, more) {
   globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
   globalThis.location ??= new URL('http://localhost/?q=light');
   const { Fares } = await import('./fares.js'), h = nav.nearest(x, z, 200, (e) => e.main && e.cls < 4), [cx, cz, dx, dz] = nav.at(h.e, h.s, 1), car = { x: cx, z: cz, h: Math.atan2(dz, dx) };
-  return Object.assign(Object.create(Fares.prototype), { g: { nav, car, sound: { recorded: () => false } }, ways: new Way(nav, KNOWN), p: { voice: 'anna' }, done: 40, good: 40, stars: [5, 5, 5], lately: [], tourist: false }, more);
+  return Object.assign(Object.create(Fares.prototype), { g: { nav, car, sound: { recorded: () => false } }, ways: new Way(nav, KNOWN), p: { voice: 'anna' }, done: 40, good: 40, stars: [5, 5, 5], lately: [], outside: 0, tourist: false }, more);
 }
 
 test('the traffic goes over the border', () => {

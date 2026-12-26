@@ -12,6 +12,7 @@ import { EYES, FS, LIN, pass, Quad, SANE } from './picture/quad.js';
 import { Motion } from './picture/motion.js';
 import { Rebuild } from './picture/rebuild.js';
 import { Blur } from './picture/blur.js';
+import { cover } from './picture/cover.js';
 import { Glow } from './picture/glow.js';
 import { Beams } from './picture/beams.js';
 import { Round } from './world/round.js';
@@ -40,7 +41,7 @@ class Hole {
       for (const k of i) index[e++] = k + n / 3;
       n += p.length;
     }
-    this.mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(all, 3)).setIndex(new THREE.BufferAttribute(index, 1)), new THREE.ShaderMaterial({
+    this.mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(all, 3)).setIndex(new THREE.BufferAttribute(cover(all, index, view.cabinCamera.getWorldPosition(box).toArray(), 0.995), 1)), new THREE.ShaderMaterial({
       uniforms: { P: { value: view.cabinCamera.projectionMatrix }, V: { value: view.cabinCamera.matrixWorldInverse }, t: U.prevColor }, side: THREE.DoubleSide, fog: false,
       vertexShader: 'uniform mat4 P, V; varying vec4 c; void main(){ c = P * V * vec4(position, 1.); gl_Position = vec4(c.xy, -c.w * .99999, c.w); }',
       fragmentShader: `uniform sampler2D t; varying vec4 c; ${SANE} void main(){ gl_FragColor = vec4(min(sane(textureLod(t, c.xy / c.w * .5 + .5, 6.).rgb), vec3(6.)), 1.); }`,
@@ -546,16 +547,17 @@ export class View {
   due(now) {
     return this.pace.due(now);
   }
-  /** ms: since the last one, page: how many of them our own code takes. */
-  adapt(ms, page) {
+  /** ms: since the last one, page: how many of them our own code takes, drives: they are at the wheel. */
+  adapt(ms, page, drives) {
     if (document.hidden) this.pace.forget();
-    else this.pace.adapt(ms, page);
+    else this.pace.adapt(ms, page, drives);
   }
 
   /** whole: false leaves out all that is worked out on the finished picture (warm.js): what there is to draw has been drawn once, and that is enough there. */
   render(dt, hooks, whole = true) {
     const r = this.renderer;
     this.frame++;
+    hooks.before?.(this.camera, this.rearCam);
     if (NEW) roads.draw(r, this.camera.position.x, this.camera.position.z);
     // the mirror, the wider rings of shadow and the cabin's own take turns, so that every picture costs about the same
     // spare: for a machine that cannot follow, half as often, and never two of them in the same picture
