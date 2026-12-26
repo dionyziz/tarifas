@@ -325,7 +325,7 @@ export class People {
     for (const r of p.link.roads) {
       const from = r.from / 1.3, till = (r.to + 0.6) / 1.3;
       if (r.sig) {
-        if ([0, from, till].some((s) => nav.signal(r.e, r.node === r.e.b ? 1 : -1, t + s) !== 2)) return false;
+        if (![0, from, till].every((s) => nav.walk(r.e, r.node === r.e.b ? 1 : -1, t + s))) return false;
         continue;
       }
       const [mx, mz] = nav.at(r.e, r.s, 1), hurry = p.wait > 9;
