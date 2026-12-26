@@ -20,6 +20,9 @@ export default {
     coaches: ['ΤΟΥΡΙΣΤΙΚΟ', 'ΕΚΔΡΟΜΗ', 'ΒΕΡΓΙΝΑ - ΜΕΤΕΩΡΑ', 'ΧΑΛΚΙΔΙΚΗ'],
     boards: ['ΜΕΤΑΚΟΜΙΣΕΙΣ Ο ΑΤΛΑΣ', 'ΠΑΓΟΣ - ΑΝΑΨΥΚΤΙΚΑ', 'ΟΠΩΡΟΚΗΠΕΥΤΙΚΑ ΓΕΩΡΓΟΥΛΗΣ', 'ΓΑΛΑΚΤΟΚΟΜΙΚΑ ΧΟΡΤΙΑΤΗΣ', 'ΧΑΡΤΙΚΑ ΧΟΝΔΡΙΚΗ', 'ΕΠΙΠΛΑ ΣΤΗΝ ΠΟΡΤΑ ΣΑΣ', 'ΚΟΥΛΟΥΡΙΑ ΖΕΣΤΑ', 'ΚΑΘΑΡΙΟΤΗΤΑ'],
   },
+  bent: true, // lamps and traffic lights hang from pipes that bend over the road, in bare zinc
+  metal: 0x9ea5a8,
+  privet: true, // where Athens has its fan palms
   climber: 'vine',
   windows: true, // there are shops behind arcades that one looks into: SHOP in tools/site.mjs
   /** How thick the air is, a day for each of these: on two days of five one sees Olympus across the gulf, on one he is a shadow, and on two there is only haze. */

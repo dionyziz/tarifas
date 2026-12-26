@@ -46,7 +46,12 @@ export default {
   lifts: [], streets: 0, narrow: NARROW, dark: DARK,
   /** Three lanes each way on Εγνατία, the outer one for the buses. */
   abreast: 3,
-  beyond: STROLL, // along the water
+  beyond: {
+    ...STROLL, // along the water
+    // behind the railings, and between the kerb and the wall round the building site (corners-plan.js)
+    'Ιωάννη Τσιμισκή': ({ pts: [[x]], sides }, side) => { const P = sides[side > 0 ? 0 : 1]; return x > 410 && x < 960 && P?.[3] >= 2.5 && [1.15, P[3]]; },
+    'Ίωνος Δραγούμη': ({ pts: [[x, z]] }, side) => side < 0 && Math.hypot(x - 45, z + 602) < 6 && [0.7, 1.7],
+  },
   level: null,
   /** Turns that a sign forbids (tools/bans.mjs). */
   bans: () => import('./bans.js'),

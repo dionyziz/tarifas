@@ -3,8 +3,10 @@ import { CITY } from '#here';
 import { FLAG } from '../actors/others.js';
 import { SIGNS, depart } from '../cities/signs.js';
 import { BOTH } from './flow.js';
+import { goOn } from '../going.js';
 import { Sheets } from '../ui/sheet.js';
 import { Line } from './line.js';
+import { Towns, hold, place } from './towns.js';
 import { trams } from './tram.js';
 import { CARS, unpack } from './wire.js';
 
@@ -37,9 +39,30 @@ export class Licence {
     door.onBack = (to) => {
       this.line.leave();
       if (!to) return location.reload();
-      depart(CITY.id, to), game.hud.onUse?.('to ' + to);
-      location.href = SIGNS[to].path;
+      this.travel(to);
     };
+    this.towns = new Towns(() => this.state === 'wait' && !this.last.soon && !this.last.pass, (to) => this.room(to));
+    door.onTown = () => this.state === 'wait' && !this.paying && this.hop(this.towns.to);
+    const from = place()?.id;
+    if (from) game.record.note('other city', { from }); // they come out of the queue of that one
+  }
+  /** To the page of another city. */
+  travel(to) {
+    depart(CITY.id, to), this.g.hud.onUse?.('to ' + to);
+    location.href = SIGNS[to].path;
+  }
+  /** There is room in another city, or none any more. */
+  room(to) {
+    if (to) this.g.record.note('other city', { to: to.id, place: this.last.place, ...(to.kept ? { kept: true } : { free: to.free }) });
+    if (this.state === 'wait') this.door.town(to);
+  }
+  /** Out of the queue and to where there is room, at the wheel without another press. We do not say that we leave: so our place is kept. */
+  hop(to) {
+    if (!to) return;
+    this.g.record.note('other city', { to: to.id, place: this.last.place, went: true });
+    hold(to.kept ? null : CITY.id);
+    goOn();
+    this.travel(to.id);
   }
   /** We have run into another cab, or it into us: its driver should feel it as well. */
   ran({ by, way, force }) {
@@ -160,6 +183,7 @@ export class Licence {
       (this.state = 'wait'), (this.waited ||= !m.soon), (this.last = m);
       if (g.fares.talk.can.paid && !m.soon) this.doubt();
       this.still();
+      void this.towns.watch();
       return this.paint();
     }
     if (m.t === 'offer') return this.offer(m);
@@ -208,7 +232,7 @@ export class Licence {
   paint() {
     const { door, extra } = this, { talk } = this.g.fares, offer = this.state === 'offer';
     talk.check(offer && !this.knows ? door.ear : null); // time to see whether the microphone works
-    if (this.state === 'wait') return door.waiting(this.last, extra?.waiting, this.sale, !!talk.can.paid, this.g.updates.next);
+    if (this.state === 'wait') return door.waiting(this.last, extra?.waiting, this.sale, !!talk.can.paid, this.g.updates.next, this.towns.to);
     if (!offer || this.knows) return;
     door.offer(this.offered, this.paid, talk.can.paid?.code, talk.plain, !!read());
     if (!this.loaded) door.progress(this.done || 0);
@@ -257,6 +281,7 @@ export class Licence {
     g.cabin?.carry(licence); // or in begin(), if there is no cab yet
     if (this.state === 'drive') return; // only the line had been cut
     this.state = 'drive';
+    hold(null);
     g.hud.warn(null);
     this.started = false;
     if (this.loaded) this.begin();

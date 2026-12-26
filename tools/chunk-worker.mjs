@@ -7,7 +7,7 @@ import { PLACE } from './cities/index.mjs';
 import * as G from './geo.mjs';
 import { CLOSED, ctDifference, ctIntersection, ctUnion, offset, op, OPEN, orient, ribbons, SC, slice, toC, tree, triangles } from './clip.mjs';
 import { decksOf, onGround } from './decks.mjs';
-import { BUSES, MULBERRY, OLEANDER, ORANGE, PALM, PLANE } from './streets.mjs';
+import { BUSES, MULBERRY, OLEANDER, ORANGE, PALM, PLANE, PRIVET } from './streets.mjs';
 import { posts } from './posts.mjs';
 import { graves } from './cemetery.mjs';
 import { BOARD } from './signs.mjs';
@@ -21,6 +21,7 @@ const Q = 50; // stored units per metre
 const FOOT = 25, FLAT = 0.3; // metres before a ramp where nobody parks, and how much higher or lower the street has to be to count as one
 const RIM = 0.3, VERGE = 7; // metres: the kerb of a road without a pavement, and the grass beside it. Between two of them there is grass up to twice as far as that
 const { grove: GROVE = [0.24, 0.36, 0.42, 0.6, 0.78] } = PLACE.trees || {}; // how far up the dice go in a park for a pine, a cypress, a palm, a plane and a bitter orange; the rest are mulberries
+const SLIM = PLACE.trees?.slim ?? ORANGE; // what stands where a crown has no room before the balconies
 const FIELDS = { forest: EARTH, grass: GRASS }; // what is drawn where nothing was built
 const gridSlice = (polys) =>
   slice(slice(slice(polys, (p) => p[0], G.CELL), (p) => p[1], G.CELL), (p) => p[0] + p[1], G.CELL);
@@ -347,7 +348,7 @@ function build(c) {
   };
   // street lamps first, so that the trees can keep clear of them
   for (const e of ground) {
-    if ((e.walk < 1.4 && !e.fast) || e.cls > 4) continue;
+    if ((e.walk < 1.4 && !e.fast && !e.leafy) || e.cls > 4) continue;
     for (const [d, k] of lampRows(e)) for (const s of e.wire ? [1, -1] : [k % 2 ? 1 : -1]) { // trolley wires hang between pairs of posts
       const [x, z, dx, dz] = along(e.pts, d);
       const off = s * (e.hw + (e.verge ? 1.1 : 0.35));
@@ -457,10 +458,10 @@ function build(c) {
       }
     }
     // street trees: some streets are leafy, some bare
-    if (e.walk >= 1.4 && e.cls <= 4 && e.tree !== null) {
-      const leafy = G.rnd(e.die, 11) * 0.6 + (e.cls <= 3 ? 0.35 : 0.12);
+    if ((e.walk >= 1.4 || e.leafy) && e.cls <= 4 && e.tree !== null) {
+      const leafy = e.leafy ? 0.96 : G.rnd(e.die, 11) * 0.6 + (e.cls <= 3 ? 0.35 : 0.12);
       for (const s of [-1, 1])
-        for (let d = Math.max(e.ta, 2) + 3, k = 0; d < e.len - Math.max(e.tb, 2) - 3; d += e.tree === ORANGE ? 7.5 : e.tree === PLANE ? 9.5 : 8.5, k++) {
+        for (let d = Math.max(e.ta, 2) + 3, k = 0; d < e.len - Math.max(e.tb, 2) - 3; d += e.tree === ORANGE ? 7.5 : e.tree === PLANE ? 9.5 : e.tree === PRIVET ? 6.8 : 8.5, k++) {
           const r = G.rnd(e.i, k, s + 30);
           if (r > leafy) continue;
           const [x, z, dx, dz] = along(e.pts, d);
@@ -469,9 +470,9 @@ function build(c) {
           if (across > -0.6 && across < 3.4) (off += (s * (across - 0.7)) / 2), (px = x - dz * off), (pz = z + dx * off); // one row down the middle of an island
           if (!mine(px, pz) || inB(px, pz) || inB(px - dz * s * 0.9, pz + dx * s * 0.9) || kerbDist(px, pz) < 0.45 || roadDist(px, pz) < 0.42) continue;
           // a crown needs room before the balconies
-          const room = [2.4, 1.7].findIndex((r) => !inB(px - dz * s * r, pz + dx * s * r)), kind = e.tree === PLANE && room ? (room === 1 ? MULBERRY : ORANGE) : e.tree === MULBERRY && room === -1 ? ORANGE : e.tree;
+          const room = [2.4, 1.7].findIndex((r) => !inB(px - dz * s * r, pz + dx * s * r)), kind = e.tree === PLANE && room ? (room === 1 ? MULBERRY : SLIM) : e.tree === MULBERRY && room === -1 ? SLIM : e.tree;
           if (!plant(px, pz, across < 3.4 ? 5.5 : 3.2, kind === PLANE ? 2.6 : 1.4)) continue;
-          trees.push(rel(px, ox), rel(pz, oz), kind, Math.round((0.75 + 0.45 * G.rnd(e.i, k, 31)) * (e.gap < 5.5 ? 0.72 : 1) * 100));
+          trees.push(rel(px, ox), rel(pz, oz), kind, Math.round((0.75 + 0.45 * G.rnd(e.i, k, 31)) * (e.gap < 5.5 || kind === PRIVET && e.tree !== PRIVET ? 0.72 : 1) * 100));
         }
     }
   }
@@ -487,8 +488,8 @@ function build(c) {
     for (let l = -hw + 0.5; l <= hw - 0.4; l += 1) line(x - dz * l - dx * 1.5, z + dx * l - dz * 1.5, x - dz * l + dx * 1.5, z + dx * l + dz * 1.5, 0.5, 0);
   for (const l of c.stopLines) line(...l, 0.4, 0, decks?.across(l));
   const open = c.parks.filter((p) => p.kind === 3 || p.kind === 4), bare = (x, z) => open.some((p) => G.pointInRing(x, z, p.ring)); // water, playing fields
-  for (const [x, z, kind] of c.trees)
-    if (mine(x, z) && !inB(x, z) && roadDist(x, z) > 0.3 && !bare(x, z) && plant(x, z, 2.2)) trees.push(rel(x, ox), rel(z, oz), kind, 80 + Math.round(50 * G.rnd(Math.round(x), Math.round(z), 5)));
+  for (const [x, z, kind, apart = 2.2] of c.trees)
+    if (mine(x, z) && !inB(x, z) && roadDist(x, z) > 0.3 && !bare(x, z) && plant(x, z, apart)) trees.push(rel(x, ox), rel(z, oz), kind, 80 + Math.round(50 * G.rnd(Math.round(x), Math.round(z), 5)));
   // oleanders on the medians
   if (median.length) {
     const low = ClipperLib.Clipper.CleanPolygons(median, 5).filter((r) => r.length > 2).map((r) => r.map((p) => [p.X / SC + ox, p.Y / SC + oz]));
