@@ -18,7 +18,8 @@ This is the game from then on: there is no other mode and no switch for it. The 
 With 5 cabs within 1.2 km the nearest is 500 m away. So:
 
 - all starting points are in a ring round the centre, 0.8 to 2.5 km from Syntagma, and a new driver gets one with somebody close by
-- the first rides are short and between places near the centre. About one ride in four goes over three kilometres, never a new player's first one (`out` and `FAR` in `src/game/fares.js`); `/admin/players` shows how far people get
+- the first rides are short and between places near the centre. Of a beginner's rides about one in four goes over three kilometres, never the first one; from the second rank on more than half of them do (`outward`, `out`, `FAR` and `LONG` in `src/game/fares.js`). `/admin/players` shows how far people get
+- nobody is stuck far from the centre: more than three kilometres out the first passenger wants to go back to it with 40 %, the next one with 60 % and the third in any case (`HOMEWARD`). A beginner gets there in short steps
 - the paper map shows the other cabs, so that people can look for each other
 
 **With the southern suburbs** (`public/south`) the map is about 16 by 21 km, sea included. Everybody still starts in the centre. About one passenger in twelve goes to the south (`SOUTHWARD` in `src/game/fares.js`), and never one of a beginner. The city server always has the whole map; the traffic is only there where somebody drives. A step of it takes as long with 100 drivers in the centre as it did without the south, and almost half as long again when 50 of the 100 are in the south, for then fewer of them share the cars around them.
@@ -258,7 +259,7 @@ One new table, `settings (key, value)`. A change reaches the city server at once
 
 On 23 December 2026 `www.tarifas.cab` and `tarifas.cab` moved to the droplet. Vercel keeps only the DNS, with two A records. It deploys nothing that is pushed any more (`git.deploymentEnabled` in `vercel.json`), so its last copy of the game stays as it was on the 22nd.
 
-- **The address stays www.tarifas.cab.** Money, stars and rank live in the browser, tied to the exact address, so nobody lost any. The bare name leads to www. `new.tarifas.cab` is out of use.
+- **The address stays www.tarifas.cab.** Money, stars and rank live in the browser, tied to the exact address, so nobody lost any. The bare name leads to www, except for the files of the game: a page whose line has gone silent gets them there, never over HTTP/3 (`WAYS` in `src/files.js`). `new.tarifas.cab` is out of use.
 - **Not moved yet: the database at Neon,** with the shifts and stories of the first days, the friends' links and the questions as they were edited there. The droplet began with its own. `SESSION_SECRET` is another one too, so a player's old cookie is not known here.
 - **Going back** means deleting the two A records: Vercel then answers again, with the game of the 22nd. What was played on the droplet in between would be missing there.
 - **Still to do:** `tarifas-theta.vercel.app` still runs the old game.

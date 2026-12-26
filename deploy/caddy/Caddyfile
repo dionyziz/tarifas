@@ -32,6 +32,29 @@ http://localhost:5999 {
 		}
 	}
 }
+(files) {
+	# A page that was opened before the last change still wants its own files. The web before this one has them, for an hour.
+	# After that, or two versions later, it gets what there is: see `today`.
+	@files path /_next/static/* /map/* /levels/* /south/* /pieces/* /photo/* /voices/* /cars/* /thessaloniki/map/* /thessaloniki/pieces/*
+	handle @files {
+		reverse_proxy {args[0]}:5180 {
+			@none status 404
+			handle_response @none {
+				reverse_proxy {args[1]}:5180 {
+					@neither status 404
+					handle_response @neither {
+						import today {args[0]}
+					}
+				}
+			}
+		}
+	}
+	handle_errors 502 {
+		handle @files {
+			import today {args[0]}
+		}
+	}
+}
 (game) {
 	# What anybody sends is read as a whole, and without an end to it that would fill the memory. The biggest that a page sends is a report of 60,000 letters, and from /admin an advert for the radio.
 	# Claude sends the same to /mcp, and there nothing is read before its token has been looked at.
@@ -49,30 +72,10 @@ http://localhost:5999 {
 		}
 	}
 	import more/* page
-	# A page that was opened before the last change still wants its own files. The web before this one has them, for an hour.
-	# After that, or two versions later, it gets what there is: see `today`.
-	@files path /_next/static/* /map/* /levels/* /south/* /pieces/* /photo/* /voices/* /cars/* /thessaloniki/map/* /thessaloniki/pieces/*
-	handle @files {
-		reverse_proxy {args[0]}:5180 {
-			@none status 404
-			handle_response @none {
-				reverse_proxy {args[1]}:5180 {
-					@neither status 404
-					handle_response @neither {
-						import today {args[0]}
-					}
-				}
-			}
-		}
-	}
+	import files {args[:]}
 	handle {
 		reverse_proxy {args[0]}:5180 {
 			import brief
-		}
-	}
-	handle_errors 502 {
-		handle @files {
-			import today {args[0]}
 		}
 	}
 }
@@ -109,6 +112,19 @@ http://localhost:5999 {
 		}
 		import game {args[:]}
 	}
+	# Money, stars and rank are in the browser, and belong to www. But the files of the game are here too, for a page there whose line has gone silent (WAYS in src/files.js).
+	# Never over HTTP/3: that is the line that does
+	tarifas.cab {
+		tls {
+			on_demand
+		}
+		header -Alt-Svc
+		header @files Access-Control-Allow-Origin https://www.tarifas.cab
+		import files {args[:]}
+		handle {
+			redir https://www.tarifas.cab{uri} 308
+		}
+	}
 	# for the web, which talks to whichever city is online. Nobody outside gets here: the port is not open
 	http://:5181 {
 		import more/* desk
@@ -120,10 +136,3 @@ http://localhost:5999 {
 	}
 }
 import now
-# Money, stars and rank are in the browser, and belong to www
-tarifas.cab {
-	tls {
-		on_demand
-	}
-	redir https://www.tarifas.cab{uri} 308
-}

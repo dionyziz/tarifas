@@ -45,11 +45,11 @@ const plain = (s) => s.toLocaleUpperCase('el').normalize('NFD').replace(/\u0301/
 //   call        seconds without a passenger before the dispatcher helps out
 //   quiet       seconds without anybody in sight, since the last passenger, before somebody stands a little further down the road
 //   reach       metres from which people come over to a cab that has stopped
-//   out         the part of them who go far out in any case, see FAR. The others may as well, once they go all over town
+//   out         the part of them who go far out in any case, see FAR and LONG. The others may as well, once they go all over town
 export const RANKS = [
   { from: 0, el: 'Πρωτάρης', her: 'Πρωτάρα', what: 'Μέρη που τα ξέρουν όλοι', free: 2, cost: 0.1, lead: 3, pace: 5.5, stray: 700, dent: 0.4, ear: 0.75, call: 36, quiet: 32, reach: 22, out: 0.3 },
-  { from: 4, el: 'Του κέντρου', what: 'Μουσεία, νοσοκομεία, θέατρα', free: 1, cost: 0.15, lead: 2, pace: 6.3, stray: 600, dent: 0.5, ear: 0.9, call: 60, quiet: 180, reach: 17, out: 0 },
-  { from: 9, el: 'Παλιός', her: 'Παλιά', what: 'Νούμερα στις μεγάλες λεωφόρους', free: 0, cost: 0.15, lead: 2, pace: 7, stray: 500, dent: 0.6, ear: 1, call: 90, quiet: 190, reach: 13, out: 0 },
+  { from: 4, el: 'Του κέντρου', what: 'Μουσεία, νοσοκομεία, θέατρα', free: 1, cost: 0.15, lead: 2, pace: 6.3, stray: 600, dent: 0.5, ear: 0.9, call: 60, quiet: 180, reach: 17, out: 0.2 },
+  { from: 9, el: 'Παλιός', her: 'Παλιά', what: 'Νούμερα στις μεγάλες λεωφόρους', free: 0, cost: 0.15, lead: 2, pace: 7, stray: 500, dent: 0.6, ear: 1, call: 90, quiet: 190, reach: 13, out: 0.1 },
   { from: 15, el: 'Ταρίφας', her: 'Ταρίφισσα', what: TALK.ranks.any, free: 0, cost: 0.2, lead: 1, pace: 7.6, stray: 450, dent: 0.7, ear: 1.15, call: 120, quiet: 200, reach: 11, out: 0 },
 ];
 /** What a rank is called. */
@@ -83,12 +83,18 @@ const SOON = 60, LATER = 200; // seconds: nobody waits in a street that closes t
 const LATELY = kept('tarifas-lately'), REMEMBER = 24; // destinations
 const AROUND = 400; // metres that a cab may have moved on, and the next passenger still goes where it was settled
 const CLOSER = 70; // ... and by how much closer it may get to that by then
-const SOUTHWARD = 1 / 12, HOMEWARD = 1 / 3; // one passenger in so many goes to the southern suburbs, a long ride; and one in so many down there back to the centre
+const SOUTHWARD = 1 / 12; // one passenger in so many goes to the southern suburbs, a long ride
+// Whoever looks for passengers far from the centre is not stuck there: out from OUTSKIRTS on, in metres, so many of them want to go back to it, to within CORE. The first one out there, the second if the first went on around there, and at the latest the third.
+// For a beginner that would be too long a ride. They get there in steps, each at least STEP metres nearer.
+const OUTSKIRTS = 3000, CORE = 2500, HOMEWARD = [0.4, 0.6, 1], STEP = 600, WORTH = 1500; // WORTH: metres that a ride back has at least
 const NEXT = 1200; // metres: from so near the border they go across it like anywhere else
 const TRIES = 6; // destinations looked at for a beginner
 const FAR = [2300, 3300]; // metres as the crow flies: such a ride is mostly three to five kilometres by road (of longer ones beginners finished one in three). Never the first ride of all
+const LONG = [2600, 4200]; // the same for whoever is no beginner: three to six kilometres
 export const { extra: EXTRA, towards: TOWARDS, middle: MIDDLE } = ROADS;
 const RATES = { 1: 0.9, 2: 1.25 }, WAITING = 20; // euros for a kilometre and for an hour of waiting, as in app/(text)/tarifes/fares.ts: the double tariff, from midnight to five, is not quite double
+
+const middle = (p) => Math.hypot(p.x, p.z); // metres from the middle of the city
 
 export class Fares {
   constructor(game) {
@@ -111,6 +117,7 @@ export class Fares {
     this.slip = null; // the receipt that is there to be read: { ride, line, clip }, and clip is what its film would be made of
     this.freeAt = this.shift = 0; // since when there is no passenger, and how many rides on this shift
     this.bound = null; // where the next one goes, see `expect`: { tourist, voice, x, z, until, to }
+    this.outside = 0; // passengers in a row who got in far from the centre and did not go back to it, see HOMEWARD
     this.lately = JSON.parse(localStorage.getItem(LATELY) || '[]'); // where the last passengers went, newest last
     this.known = [...game.nav.places.famous.filter((f) => !unrecorded(f[1])).map((f) => [f[0].split(',')[0], f[1], f[2] / 10, f[3] / 10]), ...EXTRA];
     this.ways = new Way(game.nav, this.known, game.city);
@@ -160,6 +167,10 @@ export class Fares {
   /** The first two passengers speak Greek: there is enough to learn already. */
   get fresh() {
     return this.done < 2;
+  }
+  /** Nobody has got in yet in this city: neither on a first shift nor, for somebody who knows another city well, on the first one here. The first passenger comes soon then. */
+  get stranger() {
+    return !this.done || (!this.shift && !this.lately.length);
   }
   /** What is left until the next rank. */
   get next() {
@@ -343,13 +354,17 @@ export class Fares {
     }
     return best;
   }
+  /** Somebody goes from here to there. */
+  leaves(to) {
+    this.outside = middle(this.g.car) > OUTSKIRTS && middle(to) > OUTSKIRTS ? this.outside + 1 : 0;
+  }
   went(name) {
     this.lately = [...this.lately.filter((n) => n !== name), name].slice(-REMEMBER);
     localStorage.setItem(LATELY, JSON.stringify(this.lately));
   }
   /** Where somebody goes who gets in now: at once, among the streets that are here. On a page those are the ones nearby (pieces.js), so there `expect` has settled it before. */
   destination() {
-    return this.asked(atOnce(this.choosing(false, this.tourist, this.p?.voice)));
+    return this.asked(atOnce(this.choosing(false, this.tourist, this.p?.voice, this.p)));
   }
   /** The recording of a place that few know comes with the place itself. */
   learn({ ask, clip: [who, id, secs] = [] }) {
@@ -363,10 +378,14 @@ export class Fares {
     if (seen) this.went(seen);
     return dest;
   }
+  /** How many of those who get in here go far out in any case, and how far as the crow flies, in metres. p: the passenger. */
+  outward(p) {
+    return { share: this.done > 0 ? this.level.out : 0, reach: this.rank ? LONG : FAR };
+  }
   /** The same in steps. far: also to where no streets are yet. Then it hands out what has to come before it can go on: the places, as { x, z }, or { doors }, for which it wants addresses.
       voice: whose. Of the places that not everybody knows each voice has some recorded, and asks for no others: whoever drives has to hear where to. */
-  *choosing(far, tourist, voice) {
-    const { nav, car } = this.g, P = nav.places, r = this.rank;
+  *choosing(far, tourist, voice, p) {
+    const { nav, car } = this.g, P = nav.places, r = this.rank, outward = this.outward(p);
     const span = [this.least + (far ? CLOSER : 0), Math.min(6500, 900 + this.good * 380)]; // close by at first, all over town in the end
     const open = (i) => (nav.edges[i] ? !nav.shut.off(nav.edges[i], LATER) : far), here = !away(car), near = border(car) < NEXT; // here: in the south
     const ok = (x, z, i, more = 1, [from, to] = span) => {
@@ -391,15 +410,21 @@ export class Fares {
     };
     // a long ride, over the border: rather to somewhere near it than to its far end
     const over = () => {
-      const all = P.famous.filter((f) => !away({ x: f[2] / 10, z: f[3] / 10 }) !== here && !SIGHTS.includes(f[1]) && open(f[4])), l = this.seldom(all, all, (f) => f[1]);
+      const all = P.famous.filter((f) => !away({ x: f[2] / 10, z: f[3] / 10 }) && !SIGHTS.includes(f[1]) && open(f[4])), l = this.seldom(all, all, (f) => f[1]);
       const odds = l.map((f) => 1 / Math.max(1000, Math.hypot(f[2] / 10 - car.x, f[3] / 10 - car.z)));
       let n = Math.random() * odds.reduce((a, b) => a + b, 0), i = 0;
       while (i < l.length - 1 && (n -= odds[i]) > 0) i++;
       return [l.slice(i, i + 1), known, 2];
     };
+    // back to the centre, or a beginner some way towards it
+    const back = () => {
+      const from = middle(car), nearer = (f) => middle({ x: f[2] / 10, z: f[3] / 10 }) < (r ? CORE : from - STEP);
+      const all = P.famous.filter((f) => nearer(f) && !SIGHTS.includes(f[1]) && (r ? open(f[4]) && Math.hypot(f[2] / 10 - car.x, f[3] / 10 - car.z) > WORTH : ok(f[2], f[3], f[4], 1.6)));
+      return [this.seldom(all, all, (f) => f[1]), known, 2];
+    };
     // to somewhere well known on the outskirts
     const outer = () => {
-      const all = P.famous.filter((f) => Math.hypot(f[2], f[3]) / 10 > MIDDLE && !SIGHTS.includes(f[1]) && ok(f[2], f[3], f[4], 1, FAR));
+      const all = P.famous.filter((f) => Math.hypot(f[2], f[3]) / 10 > MIDDLE && !SIGHTS.includes(f[1]) && ok(f[2], f[3], f[4], 1, outward.reach));
       return [this.seldom(all, all, (f) => f[1]), known, 2];
     };
     // to where a city goes at this hour, from a good way off too: ROADS.haunts, [english name, from, to, one ride in how many]
@@ -428,12 +453,13 @@ export class Fares {
     };
     const q = Math.random(), BIG = 3, ANY = 5; // an address in a through street, or in any
     const order = [[famous], q < 0.45 ? [famous, landmark] : [landmark, famous], q < 0.7 ? [BIG, landmark] : [landmark, famous], q < 0.8 ? [ANY] : [landmark]][r];
-    const long = ROADS.south && nav.towns && Math.random() < (here ? HOMEWARD : r && SOUTHWARD);
-    const out = this.done > 0 && Math.random() < this.level.out;
-    for (const f of [haunt, ...(long ? [over] : []), ...(out ? [outer] : []), ...(tourist ? [] : order), famous, ANY]) { // tourists go where everybody goes: their voice has nothing else recorded
+    const home = this.done > 0 && middle(car) > OUTSKIRTS && Math.random() < HOMEWARD[Math.min(this.outside, HOMEWARD.length - 1)];
+    const long = ROADS.south && nav.towns && !here && r && Math.random() < SOUTHWARD;
+    const out = Math.random() < outward.share;
+    for (const f of [haunt, ...(home ? [back] : []), ...(long ? [over] : []), ...(out ? [outer] : []), ...(tourist ? [] : order), famous, ANY, back]) { // tourists go where everybody goes: their voice has nothing else recorded. The last one for whoever is where nothing is near
       const [l, make, at] = (f > 0 ? address(far ? yield { doors: voice } : P.addresses, f) : f()) || [];
       if (!l?.length) continue;
-      const some = f === famous && !r ? [...l].sort(() => Math.random() - 0.5).slice(0, TRIES) : [pick(l)];
+      const some = !r && (f === famous || f === back) ? [...l].sort(() => Math.random() - 0.5).slice(0, TRIES) : [pick(l)];
       yield some.map((o) => ({ x: o[at] / 10, z: o[at + 1] / 10 }));
       const one = some.length > 1 ? this.short(some, span[1] * 1.1) : some[0];
       if (open(one[at + 2])) return make(one);
@@ -454,7 +480,7 @@ export class Fares {
     if (!pieces) return;
     voiceFor(p, this.fresh);
     if (bound && bound.tourist === !!p.tourist && (bound.voice === p.voice || !bound.to?.clip) && this.t < bound.until && Math.hypot(bound.x - car.x, bound.z - car.z) < AROUND && (!bound.to || this.still(bound.to))) return;
-    const mine = (this.bound = { tourist: !!p.tourist, voice: p.voice, x: car.x, z: car.z, until: Infinity, to: null }), work = this.choosing(true, mine.tourist, p.voice);
+    const mine = (this.bound = { tourist: !!p.tourist, voice: p.voice, x: car.x, z: car.z, until: Infinity, to: null }), work = this.choosing(true, mine.tourist, p.voice, p);
     try {
       for (let given; this.bound === mine; ) {
         const { done, value } = work.next(given);
@@ -482,7 +508,7 @@ export class Fares {
     const wetNow = weather.rain > 0.12;
     if (this.bound && Math.hypot(this.bound.x - car.x, this.bound.z - car.z) > 2 * AROUND) this.bound = null;
 
-    const W = this.done ? SPARSE : FIRST, quiet = this.done ? this.level.quiet : FIRST.quiet, free = this.state === 'free', few = free ? W.free : W.ride;
+    const W = this.stranger ? FIRST : SPARSE, quiet = this.stranger ? FIRST.quiet : this.level.quiet, free = this.state === 'free', few = free ? W.free : W.ride;
     for (const p of [...this.hail]) {
       const d = Math.hypot(p.x - car.x, p.z - car.z);
       p.umbrella = wetNow;
@@ -607,6 +633,7 @@ export class Fares {
     const dest = was?.dest || this.asked(this.bound?.to) || this.destination();
     if (!dest) return void (this.wait = 10); // nothing around here either: in a few seconds once more
     this.learn(dest);
+    if (!was) this.leaves(dest);
     this.bound = null;
     this.drop(p);
     people.setRider(p);
