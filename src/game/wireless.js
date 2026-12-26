@@ -150,9 +150,9 @@ class Speaker {
     gain.setValueAtTime(1, end - SOFT), gain.linearRampToValueAtTime(0, end);
     s.start(at);
   }
-  /** Somebody comes on. The last words of the one before are still heard. */
-  fresh() {
-    this.queue.fresh();
+  /** Somebody comes on. The last words of the one before are still heard. late: how uneven this one has been (city.ts). */
+  fresh(late) {
+    this.queue.fresh(late);
     this.gate.reset();
   }
   /** Not another word. */
@@ -205,7 +205,7 @@ export class Listener {
     if (m.t === 'up' || m.t === 'down') (this.up = m.t === 'up'), (this.theirs = null);
     if (m.t === 'air') {
       if (this.theirs && !m.licence) this.speaker.hiss(0.18);
-      else if (m.licence !== this.theirs) this.speaker.fresh();
+      else if (m.licence !== this.theirs) this.speaker.fresh(m.late);
       this.theirs = m.licence;
     }
     this.show();
@@ -339,8 +339,7 @@ export default class Wireless {
       else if (this.theirs) this.click(0.18, this.left), this.heard();
       this.theirs = null;
       this.spoken(m.late || 0);
-    } else if (this.asking) {
-      if (m.licence !== this.seat.number) return this.drop(), (this.theirs = m.licence), this.show();
+    } else if (this.asking && m.licence === this.seat.number) {
       this.asking = false;
       this.mine = performance.now();
       this.fine = !!m.fine;
@@ -348,9 +347,10 @@ export default class Wireless {
       this.kept = [];
       if (this.gone) return void this.release(); // they had let go already
     } else if (m.licence !== this.seat.number || !this.seat.started) {
+      if (this.asking) this.drop(); // somebody was quicker: `busy` is on its way, and makes a noise of its own
+      else this.click(0.1);
       this.theirs = m.licence;
-      this.speaker?.fresh();
-      this.click(0.1);
+      this.speaker?.fresh(m.late);
     }
     this.show();
   }

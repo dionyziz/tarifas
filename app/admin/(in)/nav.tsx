@@ -5,11 +5,12 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { Doors } from '@/lib/doors';
 import type { Town } from '@/lib/towns';
+import { hourAt, skyAt } from '@/src/game/clock.js';
 import { leave } from '../actions';
 import { euro, n1 } from './say';
 
-/** What the rail says beside its names, asked for again and again while the panel is open (app/admin/live/route.ts). players, paid: of today. heed: how many things want to be looked at. */
-export type Glance = { towns: Town[]; players: number; paid: number; heed: number };
+/** What the rail says beside its names, asked for again and again while the panel is open (app/admin/live/route.ts). players, paid: of today. heed: how many things want to be looked at. at: the server's clock when it answered, which the time in the game goes by. */
+export type Glance = { towns: Town[]; players: number; paid: number; heed: number; at: number };
 type Part = { key: string; name: string; pages: [to: string, name: string][] };
 /** The parts about the whole game, each with its pages. The first one opens with the part. What a new page shows and does gets a tool in lib/mcp.ts in the same pull request, see README.md. */
 const PARTS: Part[] = [
@@ -29,6 +30,8 @@ const ICONS: Record<string, string> = {
   content: 'M4 10v4h3l6 4V6l-6 4zM16.5 9a4 4 0 0 1 0 6',
   system: 'M4 5h16v6H4zM4 13h16v6H4zM7.5 8h.01M7.5 16h.01',
   towns: 'M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5',
+  day: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4',
+  night: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
   all: 'M5 12h.01M12 12h.01M19 12h.01',
 };
 const Icon = ({ of }: { of: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[of]} /></svg>;
@@ -45,13 +48,32 @@ function To({ to, on, className, onClick, children }: { to: string; on?: boolean
   return <Link href={to} className={className} aria-current={on ? 'page' : undefined} prefetch={near && !on ? true : null} onClick={onClick} onPointerEnter={() => (t.current = setTimeout(() => come(true), PAUSE))} onPointerDown={() => come(true)} onFocus={() => come(true)} onPointerLeave={away} onBlur={away}>{children}</Link>;
 }
 
+/** The sun is up for half of the day there. */
+const night = (hour: number) => hour < 6 || hour >= 18;
+/** The time in the game, running by itself. It is the same in every city, and a day there takes twenty minutes (src/game/clock.js). off: how many milliseconds the server's clock is ahead of this computer's. */
+function Hour({ off }: { off: number }) {
+  const [minute, tick] = useState<number | null>(null); // of the day there. Nothing until it runs in the browser: what the server knew is old by then
+  useEffect(() => {
+    const look = () => tick(Math.floor(hourAt(Date.now() + off) * 60)), t = setInterval(look, 200); // one of its minutes takes less than a second
+    look();
+    return () => clearInterval(t);
+  }, [off]);
+  if (minute === null) return <span className="hour" />;
+  const rain = skyAt(Date.now() + off).rain > 0;
+  return <span className="hour" role="timer" title="Η ώρα στο παιχνίδι, ίδια σε όλες τις πόλεις. Μια μέρα εκεί κρατάει 20 λεπτά."><Icon of={night(minute / 60) ? 'night' : 'day'} /><b>{Math.floor(minute / 60)}:{String(minute % 60).padStart(2, '0')}</b><span>στο παιχνίδι{rain && ' · βρέχει'}</span></span>;
+}
+
 /** The rail, the bar that a phone has in its place, and the five at its foot. Of those, «Πόλεις» and «Όλα» open the rail over the page. */
 export function Frame({ first }: { first: Glance }) {
   const at = usePathname(), [now, set] = useState(first), [open, show] = useState<'towns' | 'all' | null>(null), here = part(at)?.key, town = at.match(/^\/admin\/city\/([\w-]+)/)?.[1];
+  const [off, sync] = useState(0), quickest = useRef(Infinity); // until the server has answered once, this computer's own clock
   useEffect(() => {
     const t = setInterval(async () => {
-      const r = document.hidden ? null : await fetch('/admin/live', { cache: 'no-store' }).catch(() => null); // no line for a moment: the last numbers stay
-      if (r?.ok) set(await r.json());
+      const sent = Date.now(), r = document.hidden ? null : await fetch('/admin/live', { cache: 'no-store' }).catch(() => null); // no line for a moment: the last numbers stay
+      if (!r?.ok) return;
+      const got: Glance = await r.json(), took = Date.now() - sent;
+      set(got);
+      if (took < quickest.current) (quickest.current = took), sync(Math.round(got.at - sent - took / 2)); // the answer that came quickest is nearest to the truth
     }, EVERY);
     return () => clearInterval(t);
   }, []);
@@ -62,9 +84,10 @@ export function Frame({ first }: { first: Glance }) {
   const lit = open || (at === '/admin' ? 'now' : town ? 'towns' : here === 'players' || here === 'money' ? here : 'all');
   return (
     <>
-      <header className="bar"><b>ΤΑΡΙΦΑΣ</b><em><i className={driving ? 'dot' : 'dot off'} />{says}</em></header>
+      <header className="bar"><b>ΤΑΡΙΦΑΣ</b><Hour off={off} /><em><i className={driving ? 'dot' : 'dot off'} />{says}</em></header>
       <nav className="rail" data-open={open || undefined} aria-label="Διαχείριση">
         <div className="brand"><b>ΤΑΡΙΦΑΣ</b><span>διαχείριση</span></div>
+        <Hour off={off} />
         <To to="/admin" on={at === '/admin'} onClick={close}><Icon of="now" />Τώρα<em>{says}</em></To>
         <h2>Όλο το παιχνίδι</h2>
         {PARTS.map((p) => <To key={p.key} to={p.pages[0][0]} on={p.key === here} onClick={close}><Icon of={p.key} />{p.name}{hint[p.key] && <em>{hint[p.key]}</em>}</To>)}

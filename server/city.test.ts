@@ -19,7 +19,7 @@ function open(licences = 2, from = 0, ready = true) {
   const wait = (secs: number) => { for (let i = 0; i < secs; i++) (t += 1000), city.tick(); };
   if (ready) wait(T.grace / 1000);
   const last = <K extends ToPlayer['t']>(id: string, k: K) => got[id]?.findLast((m) => m.t === k) as Extract<ToPlayer, { t: K }> | undefined;
-  return { city, got, hung, heard, out, spoken, wait, last, state: (id: string) => city.people.get(id)?.state, drive: (...ids: string[]) => ids.forEach((id) => (city.join(id), city.take(id))), get t() { return t; } };
+  return { city, got, hung, heard, out, spoken, wait, skip: (ms: number) => (t += ms), last, state: (id: string) => city.people.get(id)?.state, drive: (...ids: string[]) => ids.forEach((id) => (city.join(id), city.take(id))), get t() { return t; } };
 }
 
 test('whoever comes to a full city waits, and gets the first licence that comes free', () => {
@@ -688,6 +688,27 @@ test('at the end of it the city says how uneven it came in', () => {
   c.city.talk('a'), c.wait(1); // the first word may take its time
   c.city.sound('a', SOME), c.city.sound('a', SOME), c.wait(1), c.city.sound('a', SOME), c.city.over('a');
   assert.deepEqual(c.last('b', 'air'), { t: 'air', licence: null, late: 1000 });
+});
+test('and when the same one speaks again it says so before the first word, also after a new version, until it has gone well for a while', () => {
+  const c = radio(), says = (c: Pick<ReturnType<typeof open>, 'city' | 'wait' | 'skip' | 'last'>, gap: number) => {
+    c.wait(3), c.city.talk('a');
+    const m = c.last('b', 'air') as { late?: number };
+    c.city.sound('a', SOME), c.skip(gap), c.city.sound('a', SOME), c.city.over('a');
+    return m.late;
+  };
+  assert.deepEqual([says(c, 700), says(c, 100), says(c, 100)], [undefined, 700, 665]);
+  c.wait(3), c.city.talk('b');
+  assert.deepEqual(c.last('a', 'air'), { t: 'air', licence: 2 }); // nobody else pays for it
+  c.city.over('b'), c.wait(3), c.city.talk('a'), c.city.radio('b', false), c.city.radio('b', true);
+  assert.deepEqual([c.last('b', 'air'), c.city.speaker], [{ t: 'air', licence: 1, late: 632 }, { t: 'air', licence: 1, late: 632 }]); // to whoever begins to listen in the middle as well
+  c.city.over('a');
+  const next = open(3, c.skip(1000), false);
+  next.city.load(JSON.parse(JSON.stringify(c.city.save()))), next.city.change({ licences: 3, radio: 5, moderate: false, quiet: {} });
+  for (const id of ['a', 'b']) next.city.join(id), next.city.radio(id, true);
+  assert.equal(says(next, 100), 600);
+  for (let i = 0; i < 60; i++) says(next, 100);
+  assert.equal(says(next, 1450), 100);
+  assert.equal(says(next, 100), 1200); // as long as anybody waits
 });
 test('a blow is passed on to the cab that was hit, if it stands right there', () => {
   const c = open();

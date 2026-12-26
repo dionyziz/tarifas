@@ -15,7 +15,7 @@ export function Going() {
       const u = new URL(a.href);
       if (u.origin === location.origin && u.pathname.startsWith('/admin') && u.pathname + u.search !== location.pathname + location.search) go(a.href);
     };
-    const send = (e: SubmitEvent) => (e.target as HTMLFormElement).method === 'get' && go('form');
+    const send = ({ target: f }: SubmitEvent) => (f as HTMLFormElement).method === 'get' && (f as HTMLFormElement).hasAttribute('action') && go('form'); // a form without an address, such as the box that finds a player, deals with the press itself and goes nowhere
     document.addEventListener('click', press, true), document.addEventListener('submit', send, true);
     return () => (document.removeEventListener('click', press, true), document.removeEventListener('submit', send, true));
   }, []);
