@@ -57,6 +57,7 @@ const WARY = 90; // metres: nobody minds a cab further away, however fast they a
 const NEAR = 380; // metres from a driver: the cars that count as theirs
 const FAR = 345; // metres: none comes into being further away
 const SIGHT = 300; // metres: nobody sees a car come out of nothing beyond that
+const MIRROR = 170; // metres: nor nearer than that behind them or to the side
 const FAST = 6, RIM = 372, STEP = 10; // metres a second from which on the street ahead is filled before one gets there, as far as that, looked at in bits of so many metres
 const CLOSE = 45, FARTHER = 120; // metres: beyond that nobody sees whether somebody moves ten times a second or five, or whether it is only every fourth time, which is how often the page hears of them
 const TURN = 0.5; // seconds: whoever is next at a junction and has not said so for longer has gone. Longer than from one turn of a far one to the next
@@ -545,9 +546,15 @@ export class Flow {
     const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
     return p.v > FAST && d < RIM + STEP && dx * Math.cos(p.h) + dz * Math.sin(p.h) > d * 0.35;
   }
-  /** Is there a block of houses in between? */
+  /** Near enough for a mirror, or for whoever looks round while they wait. Only where we know the houses: elsewhere most of the streets nearby would count as in sight. */
+  close(x, z, p) {
+    return !!this.nav.walls && Math.hypot(x - p.x, z - p.z) < MIRROR;
+  }
+  /** Is there a block of houses in between? The city server knows where they stand. A page on its own goes by the streets: what is far from all of them it takes for houses, though it may be a square, or the sea. */
   behind(x, z, p) {
-    if (Math.hypot(x - p.x, z - p.z) < 90) return false;
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (this.nav.walls) return d > 70 && this.nav.walls.between(p.x, p.z, x, z);
+    if (d < 90) return false;
     for (const t of [0.5, 0.35, 0.65, 0.22, 0.8]) if (!this.nav.nearest(p.x + (x - p.x) * t, p.z + (z - p.z) * t, 17, (e) => e.cls < 6)) return true;
     return false;
   }
@@ -624,7 +631,7 @@ export class Flow {
   }
   /** Can any of them see a car come out of nothing there? */
   watched(x, z, drivers, but) {
-    return drivers.some((p) => p !== but && this.seen(x, z, p) && !this.behind(x, z, p));
+    return drivers.some((p) => p !== but && (this.seen(x, z, p) || this.close(x, z, p)) && !this.behind(x, z, p));
   }
   /** What drives by at this hour: parcels and goods by day, the refuse lorry at night. Buses where they fit and can go on, most of them where they have a lane of their own. */
   kind(e, dir, hour, p) {

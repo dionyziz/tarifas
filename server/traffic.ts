@@ -1,5 +1,5 @@
 // The other cars, one and the same for everybody. They drive as in src/game/flow.js, and every driver is told about those nearby.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { CITY } from '#here';
 import { hourAt, skyAt } from '../src/game/clock.js';
 import { apart, toBits } from '../src/game/decks.js';
@@ -10,6 +10,7 @@ import { both, SHEETS } from '../src/game/sheets.js';
 import { Squares } from '../src/game/squares.js';
 import { names, unload } from './handover';
 import type { Thing } from './reports';
+import { Walls } from '../src/game/walls.js';
 import { DECK, LIT, pack, REACH } from '../src/game/wire.js';
 
 /** Somebody at the wheel, or about to be. here: their cab stands in the street, and is in the way. horn: they are honking. */
@@ -38,7 +39,8 @@ export function streets() {
   const read = (f: string, of: string) => JSON.parse(readFileSync(new URL(`../public/${CITY.files}${of}/${f}.json`, import.meta.url), 'utf8'));
   // the whole of it: somebody is always somewhere
   const { graph, places, stops } = both(...SHEETS.map((of) => ({ graph: read('graph', of), places: read('places', of), stops: read('stops', of) })) as Parameters<typeof both>);
-  return new Nav().read(graph, places).serve(stops);
+  const walls = new URL(`../public/${CITY.files}pieces/walls.bin`, import.meta.url); // cut when the site is built
+  return Object.assign(new Nav().read(graph, places).serve(stops), existsSync(walls) && { walls: new Walls(readFileSync(walls)) });
 }
 
 /** The numbers that the pages know the cars by. */
