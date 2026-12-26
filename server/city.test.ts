@@ -822,8 +822,14 @@ test('an admin speaks before everybody else, a minute at most, and nobody can mu
   for (let i = 0; i < T.base / 1000; i++) c.city.sound(BASE, SOME), c.wait(1);
   assert.equal(c.city.voice, BASE);
   c.city.sound(BASE, SOME), c.wait(1);
-  assert.deepEqual([c.city.voice, c.air('b'), c.spoken.length], [null, null, 1]); // and what an admin says is checked by nobody
+  assert.deepEqual([c.city.voice, c.air('b'), c.spoken.map((s) => [s.licence, s.pieces.length])], [null, null, [[1, 1], [BASE, 62]]]); // and it is written down as well
   assert.equal(c.city.base(), 3); // at once again
+  for (let i = 0; i < 700; i++) c.city.sound(BASE, SOME);
+  c.city.over(BASE);
+  assert.equal(c.spoken.at(-1)!.pieces.length, 610); // all of a minute
+  c.city.change({ licences: 3, radio: 5, moderate: false, quiet: {} }), c.city.base(), c.city.sound(BASE, SOME), c.city.over(BASE);
+  assert.equal(c.spoken.length, 3); // but only while the drivers' words are
+  c.city.base();
   c.city.change({ licences: 3, radio: 0, moderate: false, quiet: {} });
   assert.deepEqual([c.city.voice, c.city.base()], [null, null]);
 });

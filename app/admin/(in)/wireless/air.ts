@@ -1,7 +1,7 @@
 'use client';
 // Who speaks on the wireless of a city at this moment, and how loud, for a page that shows it. It plays nothing: that is the bar's (../listen.tsx), which can be on another city.
 import type { Line } from '@/src/game/line.js';
-import { BASE } from '@/src/game/wire.js';
+import type { BASE } from '@/src/game/wire.js';
 
 /** One press of the key. voice: how loud each tenth of a second was, 0 to 1. secs: how long it was, once they have let go. said: when their words were ready to be read, by the server's clock. */
 export type Turn = { key: number; city: string; who: number | typeof BASE; from: number; voice: number[]; secs?: number; said?: number };
@@ -48,13 +48,13 @@ export class Air {
     t.voice.push(Math.min(1, Math.sqrt(sound.reduce((sum, v) => sum + v * v, 0) / (sound.length || 1)) / LOUD));
     this.changed();
   }
-  /** Whoever spoke has let go. Without a sound, or from the base, nobody writes it down. */
+  /** Whoever spoke has let go. Without a sound there is nothing to write down. */
   private over() {
     const t = this.speaks;
     if (!t) return;
     t.secs = (performance.now() - t.from) / 1000;
     const drop = () => (this.turns = this.turns.filter((o) => o !== t));
-    if (!t.voice.length || t.who === BASE) drop();
+    if (!t.voice.length) drop();
     else setTimeout(() => (drop(), this.changed()), LOST);
   }
 }

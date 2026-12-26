@@ -366,6 +366,9 @@ test('what drivers said on the radio, and what came of it', async () => {
   assert.deepEqual([here.city, here.lines, here.in_the_last_hour, here.drivers_who_have_it_on, lines.length, lines.reduce((sum: number, n: number) => sum + n)], ['athens', 2, 0, 1, 192, 2]);
   assert.deepEqual([(await good('read_wireless', { city: 'thessaloniki' })).from_players.length, (await good('search_wireless', { city: 'thessaloniki', text: 'κακό' })).found, (await good('search_wireless', { city: 'athens', text: 'κακό' })).found], [0, 0, 1]);
   await bad('read_wireless', { driver: 'ffffffff' }, /Δεν είπε/);
+  const [base] = await d.insert(s.talks).values({ secs: 3, at: ago(0.5), text: 'εδώ κέντρο' }).returning(); // an admin
+  for (const [tool, i] of [['read_wireless', {}], ['search_wireless', { text: 'κεντρο' }]] as const) { const [{ at: _, ...first }] = (await good(tool, i)).from_players; assert.deepEqual(first, { speaker: 'admin', seconds: 3, said: 'εδώ κέντρο' }); }
+  await d.delete(s.talks).where(eq(s.talks.id, base.id));
   const { by_day, last_24_hours } = (await good('get_stats', { days: 7 })).wireless.strikes;
   assert.deepEqual([by_day.rows[0].slice(1), last_24_hours.rows.map((r: unknown[]) => r.slice(1))], [[1, 1, 1, 0, 0, 0, 0], [[1, 1]]]);
   const { strikes_by_driver: by } = await good('read_wireless'), look = async (o: object) => (await good('search_wireless', o)).from_players.map((t: Got) => t.said);

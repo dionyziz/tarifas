@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { before, beforeEach, test } from 'node:test';
 import { CITIES } from '../src/cities/all.js';
 import { Coder } from '../src/game/adpcm.js';
+import { BASE } from '../src/game/wire.js';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40) });
 const { db, rows } = await import('./db'), { Moderator, QUARTER, chatter, forgive, pardon, prune, quarrel, quarters, quieten, transcript, wav, wireless } = await import('./moderate'), { settle, settled } = await import('./settings'), { APART, correct, thanked } = await import('./thanks'), { services } = await import('./talk/services'), { appeal, asked, game, often, sieve } = await import('./talk/referee'), { sql } = await import('drizzle-orm'), { moment } = await import('./crowd'), { found } = await import('./find');
@@ -40,7 +41,7 @@ function radio({ jev = true, now = Date.now, report }: { jev?: boolean; now?: ()
       },
     },
   });
-  const say = (id: string, licence: number, at: number, words: string | Error, secs = 2, twice: string | Error | null = null) => ((next = words), (again = twice), m.heard({ id, licence, at, pieces: voice(secs) }));
+  const say = (id: string, licence: number | typeof BASE, at: number, words: string | Error, secs = 2, twice: string | Error | null = null) => ((next = words), (again = twice), m.heard({ id, licence, at, pieces: voice(secs) }));
   return { say, told, claude, large, thanks };
 }
 const off = async (id: string, now = Date.now()) => { const till = (await settled()).quiet[id]; return till ? Math.max(0, Math.round((till - now) / MIN)) : 0; }; // minutes
@@ -155,6 +156,17 @@ test('Claude is only asked when Jev wonders, or does not answer, and hears what 
   const without = radio({ jev: false });
   await without.say(A, 7, t, 'καλησπέρα');
   assert.equal(without.claude.length, 1);
+});
+test('what an admin says stands between the drivers\' lines, and nobody judges it', async () => {
+  const r = radio(), t = Date.now() - 60e3;
+  await r.say(A, 7, t, 'a question'), await r.say(BASE, BASE, t + 5e3, 'worst bad rain'), await r.say(BASE, BASE, t + 9e3, new Error('ElevenLabs 500')), await r.say(BASE, BASE, t + 9e3, ''), await r.say(B, 9, t + 20e3, 'odd answer');
+  const { talks } = await transcript(), w = await wireless();
+  assert.deepEqual(talks.map((l) => [l.player, l.licence, l.text, l.strike, l.role, l.trouble]), [[B, 9, 'odd answer', null, 0.2, null], [null, null, '', null, null, 'ElevenLabs 500'], [null, null, 'worst bad rain', null, null, null], [A, 7, 'a question', null, 0.2, null]]);
+  assert.deepEqual([r.told, r.thanks, r.large, w.strikes, w.off, r.claude], [[], [], [], [], [], [{ text: 'odd answer', before: ['7 a question', `${BASE} worst bad rain`] }]]); // but whoever judges the answer knows what it was to
+  assert.match(asked({ licence: 9, text: 'ναι' }, [{ licence: BASE, text: 'με ακούτε' }]), /^<before>\nThe base: με ακούτε\n/);
+  assert.deepEqual([(await transcript({ player: A })).of, (await transcript({ text: 'bad' })).of, (await transcript({ only: 'not_in_role' })).of], [1, 1, 2]);
+  await rows(sql`update talks set at = at - interval '48 hours' returning id`), await prune();
+  assert.equal((await rows(sql`select id from talks`)).length, 0);
 });
 test('who talks like a cabbie is thanked: at once, then not for a while, and three times a day', async () => {
   const noon = Date.parse('2026-12-25T10:00Z'); // of Athens

@@ -5,6 +5,7 @@ import { found } from '@/lib/find';
 import { KEEP, type Talk } from '@/lib/moderate';
 import { EVER } from '@/lib/terms';
 import { DAILY, ENOUGH, type Outcome } from '@/lib/thanks';
+import { BASE } from '@/src/game/wire.js';
 import { forgive, mark as correct } from '../../actions';
 import { Acts, Who } from '../player';
 import { CLOCK, at } from '../say';
@@ -26,13 +27,13 @@ function Role({ t, all }: { t: Talk; all?: boolean }) {
   );
 }
 
-/** Something that somebody said, on one line. The time leads to what was said around it, the number of the cab to the player, and from there to all that they said. brief: without what Jev made of it. town: the city's name, where lines of several stand together. */
+/** Something that somebody said, on one line. The time leads to what was said around it, the number of the cab to the player, and from there to all that they said. An admin has neither. brief: without what Jev made of it. town: the city's name, where lines of several stand together. */
 export function Line({ t, q = '', here, apart, all, brief, town, children }: { t: Talk; q?: string; here?: boolean; apart?: boolean; all?: boolean; brief?: boolean; town?: string; children?: ReactNode }) {
   return (
     <li id={here ? 'here' : undefined} className={['line', t.strike && t.counts && 'struck', here && 'here', apart && 'apart'].filter(Boolean).join(' ')} data-city={t.city}>
       <Link className="time" href={around(t)} title="Τι ειπώθηκε πριν και μετά">{children ? when(t.at) : <>{at(t.at, CLOCK)}<span>{at(t.at, { second: 'numeric' }).padStart(3, ':0')}</span></>}</Link>
       {town && <span className="sign">{town}</span>}
-      <Who id={t.player} licence={t.licence} />
+      {t.player ? <Who id={t.player} licence={t.licence!} /> : <span className="plate base">{BASE}</span>}
       <div className="words">
         {t.text ? <span className="text">{found(t.text, q).map((s, i) => (i % 2 ? <mark key={i}>{s}</mark> : s))}</span> : <span className="soft">{t.trouble ? `Δεν γράφτηκε: ${t.trouble}` : `Το κείμενο και η κουβέντα έχουν σβηστεί, κρατιούνται ${KEEP} ώρες.`}</span>}
         {t.text && t.trouble && <span className="soft"> Χωρίς απόφαση: {t.trouble}</span>}
