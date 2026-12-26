@@ -21,11 +21,11 @@ beforeEach(async () => {
 const coder = new Coder(), voice = (secs: number) => Array.from({ length: secs * 10 }, () => coder.code(Int16Array.from({ length: 1600 }, (_, i) => 9000 * Math.sin(i / 6))) as Uint8Array);
 
 /** Says things one after the other. The words come with them: 'bad' is a strike, 'odd' makes only Jev wonder, 'worst' makes it as good as sure, 'teasing' is none for the large one, 'rain' is what a cabbie would say. */
-function radio({ jev = true, now = Date.now } = {}) {
+function radio({ jev = true, now = Date.now, report }: { jev?: boolean; now?: () => number; report?: (said: { id: string }, text: string) => boolean } = {}) {
   const told: [string, number, number, string][] = [], was = new Map<object, string | Error>(), claude: { text: string; before: string[] }[] = [], large: string[] = [], thanks: string[] = [];
   let next: string | Error = '', again: string | Error | null = null; // again: the second time, if not the same
   const m = new Moderator({
-    now, told: (id, s) => void told.push([id, s.secs / 60, s.next / 60, s.kind]), thank: (id) => void thanks.push(id),
+    now, told: (id, s) => void told.push([id, s.secs / 60, s.next / 60, s.kind]), thank: (id) => void thanks.push(id), report,
     ears: {
       async words(file, _, how) { const w = how ? (again ?? was.get(file)!) : next; if (!how) was.set(file, next); if (w instanceof Error) throw w; return w; },
       async doubt(text, ask) { if (!jev) throw new Error('Jev 500'); const n = text.includes('worst') ? 0.95 : /bad|odd/.test(text) ? 0.3 : 0.02; return { doubt: { attack: n, hate: 0, filth: 0, contact: 0 }, role: ask ? (text.includes('rain') ? 0.9 : 0.2) : null }; },
@@ -167,6 +167,15 @@ test('who talks like a cabbie is thanked: at once, then not for a while, and thr
   const [bad] = [await say(12 * 60 + 40, 'bad rain')];
   assert.deepEqual([bad, r.thanks.length, r.told.length], [{ thanks: null, role: null }, 5, 1], 'but not with a strike');
 });
+test('who has got a star for news of the street gets no other thanks for it, nor in the minutes after', async () => {
+  const heard: string[] = [], r = radio({ report: (_, text) => (heard.push(text), text.includes('check')) }), t = Date.now() - 20e3, came = async () => (await transcript()).talks.map((l) => l.thanks);
+  await r.say(A, 7, t, 'rain, and a check'), await r.say(A, 7, t + 1e3, 'rain'), await r.say(B, 9, t + 2e3, 'a check, and bad words'), await r.say(B, 9, t + 3e3, 'hello');
+  assert.deepEqual([heard, await came(), r.thanks], [['rain, and a check', 'rain', 'hello'], [null, null, 'soon', 'told'], []], 'and nothing at all for whoever attacks somebody with it');
+  const [{ told, sent, role }] = await thanked();
+  assert.deepEqual([told, sent, role], [1, 0, 2]);
+  await settle({ thanks: 'off' }), await r.say(A, 7, t + 4e3, 'a check'), await settle({ thanks: 'on' });
+  assert.equal(heard.length, 3);
+});
 test('switched off nobody asks, and nobody guesses either', async () => {
   const r = radio(), t = Date.now() - 20e3, came = async () => (await transcript()).talks.map((l) => [l.text, l.role, l.thanks]);
   await r.say(A, 7, t, 'rain 1'), await r.say(A, 7, t + 1e3, 'rain 2'), await r.say(B, 9, t + 2e3, 'hello');
@@ -186,7 +195,7 @@ test('an admin sees what came of every line, says what was wrong, and the counts
   assert.deepEqual([await correct(one.slice(0, 8), true), await correct(one, true), await correct(hello, true), await correct(bad, true), await correct('%', true)], [true, false, true, false, false], 'once each, and only what was judged');
   assert.deepEqual(await texts({ only: 'marked_wrong' }), ['hello', 'rain 1']);
   const [{ day, ...today }, ...more] = await thanked();
-  assert.deepEqual([today, more], [{ lines: 3, role: 2, sent: 1, soon: 1, most: 0, drivers: 1, wrong: 1, missed: 1 }, []]);
+  assert.deepEqual([today, more], [{ lines: 3, role: 2, sent: 1, soon: 1, most: 0, told: 0, drivers: 1, wrong: 1, missed: 1 }, []]);
   await correct(hello, false), await rows(sql`delete from talks returning id`);
   assert.deepEqual((await thanked()).map((d) => [d.day, d.wrong, d.missed]), [[day, 1, 0]]);
 });

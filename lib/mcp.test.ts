@@ -389,7 +389,7 @@ test('what drivers said on the radio, and what came of it', async () => {
   await good('mark_thanks', { id: '22222222' }), await bad('mark_thanks', { id: '22222222' }, /ήδη/), await good('mark_thanks', { id: '33333333', wrong: true }), await good('mark_thanks', { id: '33333333', wrong: false });
   const { thanks } = await good('read_wireless');
   // added up over the days: in the first minutes after midnight in Athens the two lines above fall on two of them, and on 26 Dec 2026 the tests ran at 00:07
-  assert.deepEqual([thanks.now, thanks.rows.reduce((sum: number[], r: number[]) => sum.map((n, i) => n + r[i + 1]), [0, 0, 0, 0, 0, 0])], ['on', [0, 0, 0, 0, 1, 0]]);
+  assert.deepEqual([thanks.now, thanks.rows.reduce((sum: number[], r: number[]) => sum.map((n, i) => n + r[i + 1]), [0, 0, 0, 0, 0, 0, 0])], ['on', [0, 0, 0, 0, 0, 1, 0]]);
   const { file } = sheet([new Float32Array(16000).fill(0.5), new Float32Array(9000), new Float32Array(8000).fill(0.5)], 16000), base64 = Buffer.from(file).toString('base64');
   assert.deepEqual((await good('try_hearing', { recording: { base64 }, copy: 'microphone', expected: ['ταξί'] })).heard, [{ secs: 1, said: 'ένα ταξί' }, { secs: 0.5, said: 'ένα ταξί' }]);
   await bad('try_hearing', { recording: { base64: 'AAAA' } }, /WAV/);

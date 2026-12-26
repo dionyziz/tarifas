@@ -7,7 +7,7 @@ import { Worker } from 'node:worker_threads';
 import { LENS } from '../src/game/flow.js';
 import type { Nav } from '../src/game/nav.js';
 import { answers, type Asks, type Call, type Done, look, type Order, Quarter, type Saved, Sheet, strip, aims } from './quarter';
-import { type Car, closed, crossing, type Driver, type Ear, Numbers, type Streets, Telling, thinner, touches } from './traffic';
+import { type Car, closed, crossing, type Driver, type Ear, Numbers, standing, type Streets, Telling, there, thinner, touches } from './traffic';
 
 const MOVE = 3, EVEN = 0.06; // metres that a border moves in one step, and how much of their work together may be the difference between two neighbours
 type Page = Ear & { here: boolean; walkers: ReturnType<typeof crossing>; walked: number };
@@ -143,6 +143,12 @@ export class Quarters {
   }
   closed(x: number, z: number) {
     return closed(this.nav, x, z);
+  }
+  there(x: number, z: number) {
+    return there(this.nav, x, z);
+  }
+  standing(x: number, z: number) {
+    return standing(this.cars, x, z);
   }
   get state() {
     return { cars: this.cars.length, thin: this.thin };

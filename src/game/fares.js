@@ -155,11 +155,17 @@ export class Fares {
     hud.toast(`${name}: −${euros} €`, 4);
     return true;
   }
-  /** Half a star more on the worst of the rides that are kept. False if there is none below five. */
-  lift() {
-    const kept = this.stars.slice(-30), low = Math.min(...kept);
-    if (!(low < 5)) return false;
-    this.stars[this.stars.length - kept.length + kept.lastIndexOf(low)] = Math.min(5, low + 0.5);
+  /** Whether any of the rides that are kept has less than five stars. */
+  get lacks() {
+    return Math.min(...this.stars.slice(-30)) < 5;
+  }
+  /** Half a star more on the worst of the rides that are kept, or so many halves, each on the one that is the worst then. False if there is none below five. */
+  lift(halves = 1) {
+    if (!this.lacks) return false;
+    while (halves-- > 0 && this.lacks) {
+      const kept = this.stars.slice(-30), low = Math.min(...kept);
+      this.stars[this.stars.length - kept.length + kept.lastIndexOf(low)] = Math.min(5, low + 0.5);
+    }
     this.save();
     this.g.hud.stats(this);
     return true;

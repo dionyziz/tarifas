@@ -3,6 +3,7 @@
 import { NOTHING, aloud } from './aloud.js';
 import { Coder, Gate, Queue, RATE, Stretch, decode } from './adpcm.js';
 import { Line } from './line.js';
+import { Nudge } from './nudge.js';
 import { BASE } from './wire.js';
 import { cap } from '../ui/bits.js';
 
@@ -12,6 +13,7 @@ const LOUD = 1.35; // like the passenger, or a little more: whoever speaks here 
 const LONGEST = 15; // seconds at a time, as in server/city.ts
 const SLOW = 12_000; // bytes that wait to go out, a second of both copies: from here on the line is kept for what the others hear
 const WRONG = { attack: 'επίθεση σε άλλον παίκτη', hate: 'μίσος για ανθρώπους', filth: 'χυδαιότητες', contact: 'στοιχεία επικοινωνίας' }; // what a warning can be for (lib/moderate.ts)
+const STAR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-6 -6 112 112'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fffbe0'/%3E%3Cstop offset='.45' stop-color='%23ffd52e'/%3E%3Cstop offset='1' stop-color='%23f08c00'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M50 4 63.8 34.5 97 38.3 72.4 61 79 93.8 50 77.4 21 93.8 27.6 61 3 38.3 36.2 34.5Z' fill='url(%23g)' stroke='%231b1a17' stroke-width='7' stroke-linejoin='round' paint-order='stroke'/%3E%3Cpath d='M50 17 58 38 40 44 22 43 41 39Z' fill='%23fff' opacity='.8'/%3E%3C/svg%3E")`;
 const LOOKS = `
 .air { position: absolute; right: 22px; bottom: 34px; display: flex; align-items: stretch; gap: 6px; font-size: 15px; font-weight: 700; }
 .air[hidden], .air [hidden] { display: none; }
@@ -35,6 +37,13 @@ body:not(.touch) .playing:has(> .air:not([hidden])) > .toast { bottom: 84px; } /
 .air kbd { font: inherit; padding: 0 7px; border-radius: 3px; background: rgba(255,255,255,.2); }
 .air:is([data-now=theirs], [data-now=mine]) .key { min-width: var(--wide, 0); } /* as wide as it was: whoever reaches for it when somebody comes on finds it, and neither ✕ nor «Σίγαση» */
 .air .mute { order: -1; white-space: nowrap; }
+/* there is something to tell the others, and it is worth a star (nudge.js). It covers ✕ and its own place, so that nothing else moves */
+.air[data-now=lit] .key { min-width: var(--row, 0); padding-left: 52px; border-radius: 8px; color: #1b1a17; background: linear-gradient(165deg, #ffe98f, #ffc400 48%, #ffae00); box-shadow: 0 0 0 2.5px #fff6cf, 0 0 30px rgba(255,196,0,.75); animation: lit .5s cubic-bezier(.2,1.7,.4,1); }
+.air[data-now=lit] .key::before { position: absolute; left: 10px; top: 50%; width: 34px; height: 34px; margin-top: -18px; border-radius: 0; background: ${STAR} center / contain no-repeat; animation: star .9s cubic-bezier(.2,1.6,.4,1); }
+.air[data-now=lit] small { color: #1b1a17; font-size: 16px; font-weight: 850; }
+.air[data-now=lit] kbd { background: rgba(0,0,0,.16); }
+@keyframes lit { from { transform: scale(.86); } }
+@media (prefers-reduced-motion: reduce) { .air[data-now=lit] .key, .air[data-now=lit] .key::before { animation: none; } }
 .touch .air { right: auto; left: 24px; bottom: 100px; }
 .touch .air .mute { position: absolute; left: calc(100% + 12px); height: 100%; } /* before the others it would push them away from under the thumb */
 .touch .air .off { margin-left: 6px; }
@@ -47,6 +56,8 @@ body:not(.touch) .playing:has(> .air:not([hidden])) > .toast { bottom: 84px; } /
 .touch .air .key { padding-block: 5px; }
 .touch .air p { flex-direction: column; gap: 1px; align-items: flex-start; line-height: 1.15; } /* one below the other: beside it is the brake */
 .touch .air small { font-size: 13px; }
+.touch .air[data-now=lit] small { font-size: 16px; }
+.touch .air[data-now=lit] .key { padding-block: 3px; } /* no higher than before: above it is the button for the passenger */
 .allkeys.on ~ .air { visibility: hidden; }
 .door[data-look=choice] .sign { padding: .2em .5em .24em; border-radius: 5px; background: #d3281c; color: #fff; font-size: 34px; letter-spacing: .02em; box-shadow: 0 0 60px rgba(211,40,28,.65); }
 .door[data-look=choice] .says b { color: #ff8a7d; }
@@ -54,7 +65,7 @@ body:not(.touch) .playing:has(> .air:not([hidden])) > .toast { bottom: 84px; } /
 /* thank you, for a word between colleagues: the one message that shines. It stands where the others do, and the next one takes its looks away (ui/hud.js) */
 .toast.thanks { padding: 13px 20px 14px 86px; border-radius: 13px; color: #1b1a17; font: 650 16px/1.3 Commissioner, var(--text); text-wrap: balance; background: linear-gradient(105deg, transparent 42%, rgba(255,255,255,.9) 50%, transparent 58%) 120% 0 / 300% 100% no-repeat, linear-gradient(165deg, #ffe98f, #ffc400 48%, #ffae00); box-shadow: 0 0 0 2.5px #fff6cf, 0 0 34px rgba(255,196,0,.7), 0 8px 22px rgba(0,0,0,.4); }
 .toast.thanks b { display: block; margin-top: 1px; font-size: 23px; line-height: 1.15; font-weight: 850; letter-spacing: -.01em; }
-.toast.thanks::before, .toast.thanks::after { content: ''; position: absolute; left: 10px; top: 50%; width: 64px; height: 64px; margin-top: -34px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-6 -6 112 112'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fffbe0'/%3E%3Cstop offset='.45' stop-color='%23ffd52e'/%3E%3Cstop offset='1' stop-color='%23f08c00'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M50 4 63.8 34.5 97 38.3 72.4 61 79 93.8 50 77.4 21 93.8 27.6 61 3 38.3 36.2 34.5Z' fill='url(%23g)' stroke='%231b1a17' stroke-width='7' stroke-linejoin='round' paint-order='stroke'/%3E%3Cpath d='M50 17 58 38 40 44 22 43 41 39Z' fill='%23fff' opacity='.8'/%3E%3C/svg%3E") center / contain no-repeat; }
+.toast.thanks::before, .toast.thanks::after { content: ''; position: absolute; left: 10px; top: 50%; width: 64px; height: 64px; margin-top: -34px; background: ${STAR} center / contain no-repeat; }
 .toast.thanks::after { left: 0; width: 84px; height: 84px; margin-top: -42px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='%23fffbe0' stroke='%23f7a600' stroke-width='1.2'%3E%3Cpath d='M12 9Q12 20 23 20Q12 20 12 31Q12 20 1 20Q12 20 12 9Z'/%3E%3Cpath d='M88 6Q88 14 96 14Q88 14 88 22Q88 14 80 14Q88 14 88 6Z'/%3E%3Cpath d='M93 70Q93 80 103 80Q93 80 93 90Q93 80 83 80Q93 80 93 70Z'/%3E%3Cpath d='M20 83Q20 90 27 90Q20 90 20 97Q20 90 13 90Q20 90 20 83Z'/%3E%3C/svg%3E"); }
 .toast.thanks.on { animation: thanks .5s cubic-bezier(.2,1.7,.4,1), shine 2.4s .45s ease-in-out 2 backwards; }
 .toast.thanks.on::before { animation: star .9s cubic-bezier(.2,1.6,.4,1); }
@@ -104,6 +115,11 @@ const saved = () => {
 
 /** «Ακούει κανείς;» is what they ask on it. n: how many others, or null as long as the city has not said it. */
 export const hearing = (n) => (n == null ? '' : n ? `${n} ${n === 1 ? 'ακούει' : 'ακούν'}` : 'κανείς άλλος');
+/** What the button asks. Held upright a phone has the pedals beside it: there the street is only named if it is a short one. */
+export const asks = ({ head, where }, touch) => {
+  const says = `${head} ${where};`, most = !touch || innerWidth > innerHeight ? 99 : innerWidth < 360 ? 0 : 21;
+  return says.length > most ? `${head};` : says;
+};
 /** Who speaks, in a sentence. */
 export const whom = (licence) => (licence === BASE ? 'το κέντρο' : `το ταξί ${licence}`);
 
@@ -242,7 +258,8 @@ export class Ear extends Listener {
 export default class Wireless {
   /** seat: the Licence. since: when an admin switched it on. */
   constructor(seat, since) {
-    Object.assign(this, { seat, g: seat.g, since, on: false, asked: true, sign: null });
+    Object.assign(this, { seat, g: seat.g, since, on: false, asked: true, sign: null, marks: null });
+    this.nudge = new Nudge(this);
     const was = saved();
     if (was.since === since) (this.asked = false), (this.want = was.on);
     this.css = document.head.appendChild(Object.assign(document.createElement('style'), { textContent: LOOKS }));
@@ -280,6 +297,7 @@ export default class Wireless {
     this.sign = null;
     aloud('wireless', false);
     this.speaker?.into.disconnect();
+    this.mark(null);
   }
 
   // ---- before one starts: nobody is on the air without having read this
@@ -306,10 +324,11 @@ export default class Wireless {
   /** The line was cut: the city has forgotten nothing, but it may be another one. */
   again() {
     this.stop();
+    this.mark(null); // it says so itself, once it knows that we listen
     if (this.on) this.seat.line.say({ t: 'radio', on: true });
   }
   tune(on) {
-    if (!on) this.stop();
+    if (!on) this.stop(), this.mark(null);
     this.on = on;
     aloud('wireless', on);
     this.seat.line.say({ t: 'radio', on });
@@ -333,6 +352,7 @@ export default class Wireless {
   hear(m) {
     const { hud } = this.g;
     if (m.t === 'busy') return this.drop(), this.click(0.12), hud.toast('Μιλάει άλλος. Περιμένετε να τελειώσει.', 2.2);
+    if (m.t === 'quiet' && this.nudge) this.nudge.shut = performance.now() + m.secs * 1000;
     if (m.t === 'quiet') return this.drop(), m.kind ? this.scold(strike(m)) : this.sign || hud.toast(`${m.mutes ? 'Δέκα συνάδελφοι σας έβαλαν σε σίγαση' : 'Σας έκλεισαν τον ασύρματο'}${m.secs > 366 * 86400 ? '' : ` για ${long(m.secs)}`}. Ακούτε, αλλά δεν μιλάτε.`, 7);
     if (m.licence === null) {
       if (this.mine) this.drop(true);
@@ -378,12 +398,27 @@ export default class Wireless {
   }
   /** They have spoken like a colleague, says the city (lib/moderate.ts): a good word, and half a star for the ride that needs it most. */
   thanks() {
-    const { hud, fares, sound, record } = this.g, more = fares.lift();
-    hud.toast('Ευχαριστούμε που μιλάτε με τους συναδέλφους ταρίφες.', 6);
-    hud.to.classList.add('thanks');
-    if (more) hud.to.firstChild.append(Object.assign(document.createElement('b'), { textContent: '+½ αστέρι' }));
-    sound.cash();
+    const { fares, record } = this.g, more = fares.lift();
+    this.shine('Ευχαριστούμε που μιλάτε με τους συναδέλφους ταρίφες.', more && '+½ αστέρι');
     record.note('thanks', { stars: more ? 0.5 : 0, rating: +fares.rating.toFixed(2) });
+  }
+  /** They were the first to tell the others of a check, a closed street or a jam, and it is true. ears: how many have heard it. */
+  told({ what, ears }) {
+    const { fares, record } = this.g, asked = this.nudge.star(), more = fares.lift(2);
+    this.shine(`Το είπατε σε ${ears === 1 ? 'έναν συνάδελφο' : `${ears} συναδέλφους`}.`, more && '+1 αστέρι');
+    record.note('told', { what, stars: more ? 1 : 0, ...(asked && { asked }), rating: +fares.rating.toFixed(2) });
+  }
+  shine(text, star) {
+    const { hud, sound } = this.g;
+    hud.toast(text, 6);
+    hud.to.classList.add('thanks');
+    if (star) hud.to.firstChild.append(Object.assign(document.createElement('b'), { textContent: star }));
+    sound.cash();
+  }
+  /** What colleagues have told of, for the map. Null: nobody writes down what is said, so that it brings nothing either. */
+  mark(marks) {
+    this.marks = marks;
+    if (this.g.map) this.g.map.marks = marks;
   }
   /** A tenth of a second of somebody. */
   sound(piece) {
@@ -505,16 +540,19 @@ export default class Wireless {
   /** What the button says. In the queue a button of the black screen says it. «Ποιο ταξί είμαι;» is what they asked on it: whoever speaks reads there what the others read. */
   show() {
     this.hush();
-    const shut = !this.on && !this.asked, { ears, number } = this.seat, now = shut ? 'shut' : this.mine ? 'mine' : this.theirs ? 'theirs' : 'free', { e } = this, mute = e.querySelector('.mute');
+    const shut = !this.on && !this.asked, { ears, number } = this.seat, lit = this.nudge?.lit, now = shut ? 'shut' : this.mine ? 'mine' : this.theirs ? 'theirs' : lit ? 'lit' : 'free', { e } = this, was = e.dataset.now, mute = e.querySelector('.mute'), off = e.querySelector('.off');
     // One thing at a time: somebody new first learns to drive. From then on it says that it is off: with only a number and «12 ακούν» on it they took it for on, and heard nothing.
     // Whoever has closed it finds it with the L key, and with thumbs there is only this button to open it again
     e.hidden = shut ? !this.g.touch : !this.on && !this.g.fares.done;
-    if (e.dataset.now === 'free' && now !== 'free') e.style.setProperty('--wide', `${this.key.offsetWidth}px`);
+    if (now === 'lit' && was === 'free') e.style.setProperty('--row', `${e.offsetWidth}px`);
+    if ((was === 'free' && now !== 'free') || (was === 'lit' && now === 'mine')) e.style.setProperty('--wide', `${this.key.offsetWidth}px`);
+    if (was === 'lit') this.grown = true;
+    if (now === 'free' && this.grown) (this.grown = false), (off.disabled = true), setTimeout(() => (off.disabled = false), READ); // it comes back where the button was a moment ago, and perhaps a thumb is on its way there
     e.dataset.now = now;
-    this.key.querySelector('span').textContent = { mine: `Είστε το ταξί ${number}`, theirs: this.theirs === BASE ? BASE : `Ταξί ${this.theirs}`, free: 'Ασύρματος', shut: 'Ασύρματος' }[now];
-    this.key.querySelector('small').textContent = now === 'free' ? [this.on ? number && `ταξί ${number}` : 'κλειστός', (this.on || ears) && hearing(ears)].filter(Boolean).join(' · ') : now === 'mine' ? (ears ? `σας ${ears === 1 ? 'ακούει' : 'ακούν'} ${ears}` : 'στον αέρα') : '';
+    this.key.querySelector('span').textContent = { mine: `Είστε το ταξί ${number}`, theirs: this.theirs === BASE ? BASE : `Ταξί ${this.theirs}`, free: 'Ασύρματος', shut: 'Ασύρματος', lit: lit && asks(lit, this.g.touch) }[now];
+    this.key.querySelector('small').textContent = now === 'lit' ? (this.g.fares.lacks ? 'Πείτε το: +1 αστέρι' : 'Πείτε το στους άλλους') : now === 'free' ? [this.on ? number && `ταξί ${number}` : 'κλειστός', (this.on || ears) && hearing(ears)].filter(Boolean).join(' · ') : now === 'mine' ? (ears ? `σας ${ears === 1 ? 'ακούει' : 'ακούν'} ${ears}` : 'στον αέρα') : '';
     this.key.ariaLabel = shut ? 'Ανοίξτε τον ασύρματο' : null;
-    e.querySelector('.off').hidden = this.asked || shut || now === 'mine';
+    off.hidden = this.asked || shut || now === 'mine' || now === 'lit';
     mute.hidden = now !== 'theirs' || this.theirs === BASE;
     if (this.sure !== this.theirs) this.sure = null;
     mute.textContent = this.sure ? `Σίγαση στο ${this.sure};` : 'Σίγαση';
@@ -522,6 +560,7 @@ export default class Wireless {
   }
   update() {
     if (this.rides !== this.g.fares.done) (this.rides = this.g.fares.done), this.show();
+    this.nudge.update();
     if (this.mine) this.key.style.setProperty('--left', Math.max(0, 1 - (performance.now() - this.mine) / 1000 / LONGEST).toFixed(3));
     else if (this.key.style.length) this.key.removeAttribute('style');
   }
