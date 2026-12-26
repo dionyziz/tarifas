@@ -326,7 +326,7 @@ export const talks = pgTable('talks', {
   counts: boolean().notNull().default(true), // of a strike. Not one for what was said before they were cut off for the one before, and not one that an admin has taken back
   trouble: text(), // why it was not written down, or not checked
   role: real(), // how much it sounds like a real cabbie, from 0 to 1: see lib/thanks.ts. null: nobody asked
-  thanks: text({ enum: ['sent', 'soon', 'most'] }), // what came of it. null: it did not sound like one
+  thanks: text({ enum: ['sent', 'soon', 'most', 'told'] }), // what came of it. null: it did not sound like one
   amiss: boolean().notNull().default(false), // an admin says that this was wrong
 }, (t) => [index('talks_at').on(t.at), index('talks_player').on(t.playerId, t.at)]);
 

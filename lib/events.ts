@@ -22,6 +22,8 @@ export const KINDS = {
   }],
   air: ['Ασύρματος', 'wireless', { spoke: 'μίλησαν', heard: 'άκουσαν' }],
   thanks: ['Ευχαριστώ για τον ασύρματο', 'thanked_on_wireless', { star: 'πήραν μισό αστέρι', full: 'είχαν παντού πέντε' }],
+  nudge: ['Το κουμπί του ασυρμάτου ζήτησε νέα του δρόμου', 'asked_for_news', { check: 'για μπλόκο', closed: 'για κλειστό δρόμο', jam: 'για κίνηση' }],
+  told: ['Είπαν πρώτοι νέα του δρόμου', 'told_the_news', { asked: 'αφού το ζήτησε το κουμπί', check: 'μπλόκο', closed: 'κλειστό δρόμο', jam: 'κίνηση' }],
   refuse: ['«Δεν πάω»', 'ride_refused', { left: 'ο πελάτης κατέβηκε', deal: 'έδωσε παραπάνω και πήγαν' }],
   smoke: ['Τσιγάρο', 'cigarette', {}],
   freddo: ['Φρέντο', 'freddo', {}],
@@ -39,6 +41,8 @@ export const DID = {
   gps_dealer: 'a passenger who sells a GPS for 90 € of the game, to whoever has them. yes: bought it. no: said no, or nothing. soon: had less, and only heard that there is one',
   ride_refused: 'left: the driver would not go there and the passenger got out. deal: they promised more and the driver took them',
   thanked_on_wireless: 'saw the message because they had talked like real cabbies. star: and got half a star on the worst of their last 30 rides. full: all of these had five already',
+  asked_for_news: 'the button of the wireless lit up after they had come by something that others would want to know, at most once in 20 minutes: check, closed or jam. told_the_news of these with asked: told it',
+  told_the_news: 'were the first to tell of it on the wireless, it was true, and it brought them a star. asked: within two minutes of the button lighting up; those are under check, closed or jam as well',
   street_market: 'near: came by. in: and drove into it', march: 'near: came by. in: and drove into it', strange_sights: 'players and times of the whole are of all twelve kinds together. By the theme of the story that they prove; only aliens are flying saucers, or three lights at night',
 };
 const MOST = 40; // rows from one report. Half a minute of driving has two or three
@@ -62,6 +66,8 @@ export function found(items: Note[]): Row[] {
     else if (what === 'fireworks') add('fireworks', 'saw');
     else if (what === 'air') add('air', 'spoke');
     else if (what === 'thanks') add('thanks', m.stars ? 'star' : 'full');
+    else if (what === 'nudge') add('nudge', word(m.what));
+    else if (what === 'told') add('told', word(m.what)), m.asked && add('told', 'asked');
     else if (what === 'refused' || what === 'deal') add('refuse', what === 'deal' ? 'deal' : 'left');
     else if (what === 'used') {
       if (m['air heard']) add('air', 'heard');

@@ -76,6 +76,8 @@ const city = new City({
   waited: (place, eta, minutes) => void (key('DATABASE_URL') && remember(place, eta, minutes).catch((e) => console.warn('[city] waited:', why(e)))),
   closed: (x, z) => traffic.closed(x, z),
   street: (x, z) => traffic.street(x, z),
+  there: (x, z) => traffic.there(x, z),
+  standing: (x, z) => traffic.standing(x, z),
 });
 
 const moderator = new Moderator({
@@ -83,6 +85,7 @@ const moderator = new Moderator({
   ears: services(key, (what, n) => void use({ ['used:' + what]: n }).catch(() => {}), CITY.air),
   told: (id, strike) => post(here.get(id), JSON.stringify({ t: 'quiet', ...strike } satisfies ToPlayer)),
   thank: (id) => post(here.get(id), JSON.stringify({ ...city.set(), thanks: true } satisfies ToPlayer)),
+  report: (said, text) => city.told(said, text),
 });
 const aside = (id: string, m: object) => post(here.get(id), JSON.stringify(m)), many = quarters();
 let traffic: Streets | Quarters; // who drives the other cars: we do, or several threads on a machine that has the processors for it

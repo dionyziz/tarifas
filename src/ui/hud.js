@@ -530,7 +530,7 @@ export function folds(g, W, H) {
 /** A cab as it is drawn on a map, in the colours of its city, and what is written on it. */
 export const PLATE = CITY.poster ?? { cab: '#ffc400', ink: '#16150f' };
 
-const PEN = '#1d3fae', TAP = 7, FINGER = 24; // what is written on it, and in pixels: how far a tap may slip, and how exact it is
+const TOLD = '#1b3f94', PEN = '#1d3fae', TAP = 7, FINGER = 24; // what is written on it, and in pixels: how far a tap may slip, and how exact it is
 /** Pixels to a metre: nobody can take the map further away than that. All of it fits on a screen then. */
 export const LEAST = 0.02;
 /** A fold-out paper map. It shows where the others are, and the two ends of a ride. Where you are it says only once, when a shift begins.
@@ -695,6 +695,13 @@ export class PaperMap {
     g.fillStyle = '#fff';
     g.fillText(t, a, b + 1);
   }
+  /** What a colleague has told of on the wireless, where it is: see server/reports.ts. */
+  tells({ what, licence }, a, b) {
+    const { g } = this;
+    (g.fillStyle = TOLD), (g.strokeStyle = '#fff'), (g.lineWidth = 3);
+    g.beginPath(), g.arc(a, b, 8, 0, 7), g.fill(), g.stroke();
+    this.label(g, `${what === 'check' ? 'Μπλόκο' : 'Κίνηση'} · ταξί ${licence}`, a, b - 27, TOLD);
+  }
   /** The other players' cabs, a few times a second while the map is open. */
   update(cabs) {
     const now = performance.now();
@@ -710,6 +717,7 @@ export class PaperMap {
     g.drawImage(this.paper, (drawn.x - x) * k + (W / 2) * (1 - by), (drawn.z - z) * k + (H / 2) * (1 - by), W * by, H * by);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
+    for (const m of this.marks || []) if (m.what !== 'closed') this.tells(m, (m.x - x) * k + W / 2, (m.z - z) * k + H / 2); // a closed street is on it already
     g.font = `800 13px ${FONT}`;
     for (const c of this.cabs?.values() || []) {
       const a = (c.x - x) * k + W / 2, b = (c.z - z) * k + H / 2;

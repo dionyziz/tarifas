@@ -3,6 +3,7 @@ import { CAUSES, MARCHES, MARKETS, WEEK } from './closed.js';
 import { DOORS, EXTRA, GUARDED, PLACES, SIGHTS, SOUTHERN, TOWARDS, TOWNS } from './doors.js';
 import { LIFTS, STREETS } from './lifts.js';
 import { LINES } from './lines.js';
+import { DARK } from './dark.js';
 import { NARROW } from './narrow.js';
 import { onQuay } from './port.js';
 
@@ -48,7 +49,7 @@ export default {
   start: { x: 73, z: 40, street: 'Βασιλίσσης Αμαλίας' },
   spawns: SPAWNS,
   /** Streets that run over or under others, and how many streets the map has that they belong to (tools/levels.mjs). Streets that a guard rail takes room from (tools/dividers.mjs). */
-  lifts: LIFTS, streets: STREETS, narrow: NARROW,
+  lifts: LIFTS, streets: STREETS, narrow: NARROW, dark: DARK,
   /** Is there no kerb at a place, because it is all asphalt? */
   level: onQuay,
   /** Turns that a sign forbids (tools/bans.mjs). Only a GPS knows them all, and most cabs have none. */

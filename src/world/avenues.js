@@ -36,13 +36,15 @@ export function arrows(c, ox, oz) {
   if (mark.length) c.s.mark = Int16Array.from([...(c.s.mark || []), ...mark]);
 }
 
-/** Boards where an avenue leaves the map, with the traffic signs of a piece as it comes in. Nobody sees from behind the wheel that there is nothing further on. */
+/** Boards that the map itself does not have, with the traffic signs of a piece as it comes in: where an avenue leaves the map, for nobody sees from behind the wheel that there is nothing further on,
+    and blue ones where one turns off for a place that everybody asks for. */
 export function last(c, ox, oz) {
-  for (const [X, Z, a] of GROUND.ends) {
+  for (const [X, Z, a, lines] of [...GROUND.ends, ...GROUND.guides]) {
     const x = X / 10 - ox, z = Z / 10 - oz;
-    if (x >= 0 && x < CHUNK && z >= 0 && z < CHUNK) (c.traffic ||= []).push([Math.round(x / Q), Math.round(z / Q), a, [[END]]]);
+    if (x >= 0 && x < CHUNK && z >= 0 && z < CHUNK) (c.traffic ||= []).push([Math.round(x / Q), Math.round(z / Q), a, [lines ? [BOARD, lines] : [END]]]);
   }
 }
+export const BOARD = 10; // the number of a blue board among the traffic signs (tools/signs.mjs)
 export const END = 11; // the number of such a board among the traffic signs (tools/signs.mjs)
 
 /** Does the board whose post stands here hang over the lanes? [metres from the post to the middle of the road, half its width]. */

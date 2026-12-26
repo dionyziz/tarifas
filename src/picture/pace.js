@@ -125,16 +125,18 @@ export class Pace {
       // the better picture must not cost what the lesser one had: half a minute more of that than of anything else and it goes back, a minute more of the other and it stays
       if (this.starts-- > 0) return;
       // on a fast screen every second picture is what the lesser one had too, if it is our own code that cannot do more
-      this.fits += mean < usual * 1.15 && scale >= (this.q.full || 0.8) && (this.every === 1 || page > this.screen * 0.7) ? 1 : -1;
+      // and a phone an even 30, as below
+      this.fits += mean < (this.q.slow ? this.goal(1) : usual * 1.15) && scale >= (this.q.full || 0.8) && (this.every === 1 || this.q.slow || page > this.screen * 0.7) ? 1 : -1;
       if (this.fits === -40) this.gives();
       if (this.fits === 85) this.on.settle?.(), (this.proves = false);
       return;
     }
     // Two minutes of this, and each moment of anything else takes back two. As quick as the screen, or 60 a second, and still that with every pixel there is, or with so many more than the level asks for that they take half as long again.
-    // One that is held to 30 has shown that it cannot do 60 (see cools), and where our own code takes most of the time more to draw is more for that as well
-    const quick = mean <= usual && late < 0.07 && page < 12 && !(this.q.slow && this.every > 1), more = scale >= this.most - 0.01 || (scale ** 1.5 * 16.7) / mean > 1.4;
+    // Where our own code takes most of the time more to draw is more for that as well. A phone held to 30 (see cools) never shows what it could do: there it is four minutes of an even 30 with every pixel. On 26 Dec 2026
+    // that was so for a third of the phones on the lowest level, put there for two weeks by one bad street
+    const quick = (this.q.slow && this.every > 1 ? mean < this.screen * this.every * 1.07 : mean <= usual) && late < 0.07 && page < 12, more = scale >= this.most - 0.01 || (scale ** 1.5 * 16.7) / mean > 1.4;
     this.spare = Math.max(0, this.spare + (quick && more ? 1 : -2));
-    if (this.spare === 170) this.on.higher?.(), (this.spare = NaN);
+    if (this.spare === (this.q.slow ? 340 : 170)) this.on.higher?.(), (this.spare = NaN);
   }
   /** Too much after all: back to the level before, and no more trying today. */
   gives() {

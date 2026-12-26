@@ -1,7 +1,7 @@
 // What the workers lay over the map of Athens, for them, the tools and the tests: shared code knows it as GROUND from '#ground'. Whoever drives never needs it as a whole, so the page does not load it.
 import * as airfield from './airfield.js';
 import * as delta from './delta.js';
-import { ARROWS, CINEMAS, ENDS, OVER, WAYS } from './avenues-map.js';
+import { ARROWS, CINEMAS, ENDS, GUIDES, OVER, WAYS } from './avenues-map.js';
 import { MARCHES, MARKETS } from './closed.js';
 import { RAILS } from './dividers.js';
 import * as garden from './garden.js';
@@ -25,7 +25,7 @@ export default {
   /** Streets that are closed at times: no bins stand down on the road there (src/world/kerbs.js). */
   shut: [...MARKETS, ...MARCHES],
   /** Guard rails (tools/dividers.mjs), trees on open ground (tools/greens.mjs), schools, fences and groves (tools/yards.mjs), arrows, boards over the lanes, what else the boards say, and cinemas (tools/avenues.mjs), the building sites of the metro (tools/works.mjs). */
-  rails: RAILS, greens: GREENS, yards: { GROVES, LINES, SCHOOLS, TAUGHT }, arrows: ARROWS, over: OVER, ways: WAYS, ends: ENDS, cinemas: CINEMAS,
+  rails: RAILS, greens: GREENS, yards: { GROVES, LINES, SCHOOLS, TAUGHT }, arrows: ARROWS, over: OVER, ways: WAYS, ends: ENDS, guides: GUIDES, cinemas: CINEMAS,
   works: {
     ...works,
     /** What is printed on the hoardings: a promise, and what is left of it. The first only where there was a square. */

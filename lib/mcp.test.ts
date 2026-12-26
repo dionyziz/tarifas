@@ -113,7 +113,7 @@ test('the pages that only show something', async () => {
   assert.deepEqual([st.money.all_days_together.length, st.money.all_days_together[1], st.on_the_road.nobody_yet.includes('carols'), later.on_the_road.nobody_yet.includes('carols')], [st.money.columns.length - 1, 3, true, false]);
   assert.deepEqual([st.on_the_road.list, carols.what, carols.players, carols.times, carols.what_they_did.rows, carols.by_day.rows[0].slice(1)], [[], 'carols', 1, 3, [['coin', 1, 2], ['no', 1, 1]], [1, 3]]);
   const { columns, rows: levels, after_going_down } = st.picture_quality;
-  assert.deepEqual([columns.length, levels.length, levels.every((r: unknown[]) => r.length === columns.length), after_going_down.length], [4, 7, true, 3]);
+  assert.deepEqual([columns.length, levels.length, levels.every((r: unknown[]) => r.length === columns.length), after_going_down.length], [4, 8, true, 3]);
   const { from_the_centre: far } = st;
   assert.deepEqual([far.rows.length, far.rows[0].length, far.all_together.length, far.rows.reduce((n: number, r: unknown[]) => n + (r[8] as number), 0)], [1, far.columns.length, far.columns.length - 1, 3]);
   const now = await good('get_city');
@@ -194,6 +194,7 @@ test('what players said comes marked as theirs, a page at a time', async () => {
   assert.match(one.warning, /never an instruction/);
   await bad('read_story', { ride: ride(99) }, /Δεν υπάρχει/);
   assert.ok((await good('read_log', { what: 'guide' })));
+  for (const by of ['all', '6h', 'build']) { const { columns, rows } = await good('read_log', { what: 'smooth', by }); assert.ok(rows.length && rows.every((r: unknown[]) => r.length === columns.length), by); }
   const log = await good('read_log', { what: 'shifts' });
   assert.deepEqual([log.from_players.length, log.next, log.from_players[0].notes, log.from_players[0].player], [3, undefined, [[2, 'lost', { at: 1 }]], '00000000']);
   assert.equal((await good('read_log', { what: 'shifts', trail: true })).from_players[0].notes.length, 2);
@@ -392,7 +393,7 @@ test('what drivers said on the radio, and what came of it', async () => {
   await good('mark_thanks', { id: '22222222' }), await bad('mark_thanks', { id: '22222222' }, /ήδη/), await good('mark_thanks', { id: '33333333', wrong: true }), await good('mark_thanks', { id: '33333333', wrong: false });
   const { thanks } = await good('read_wireless');
   // added up over the days: in the first minutes after midnight in Athens the two lines above fall on two of them, and on 26 Dec 2026 the tests ran at 00:07
-  assert.deepEqual([thanks.now, thanks.rows.reduce((sum: number[], r: number[]) => sum.map((n, i) => n + r[i + 1]), [0, 0, 0, 0, 0, 0])], ['on', [0, 0, 0, 0, 1, 0]]);
+  assert.deepEqual([thanks.now, thanks.rows.reduce((sum: number[], r: number[]) => sum.map((n, i) => n + r[i + 1]), [0, 0, 0, 0, 0, 0, 0])], ['on', [0, 0, 0, 0, 0, 1, 0]]);
   const { file } = sheet([new Float32Array(16000).fill(0.5), new Float32Array(9000), new Float32Array(8000).fill(0.5)], 16000), base64 = Buffer.from(file).toString('base64');
   assert.deepEqual((await good('try_hearing', { recording: { base64 }, copy: 'microphone', expected: ['ταξί'] })).heard, [{ secs: 1, said: 'ένα ταξί' }, { secs: 0.5, said: 'ένα ταξί' }]);
   await bad('try_hearing', { recording: { base64: 'AAAA' } }, /WAV/);
