@@ -29,8 +29,9 @@ test('the shaders of a scene are asked for once, at the right target, and what c
 
 test('the largest shaders of the street are asked for before it has any things, in its light, and then what is worked out on the picture', async () => {
   const scene = new THREE.Scene(), camera = new THREE.Camera(), target = {}, asked = [], ground = new THREE.Material(), house = new THREE.Material();
-  let at;
-  const renderer = { setRenderTarget: (t) => (at = t), compile: (list, c, s) => list.traverse((o) => asked.push([o.material, at, s === scene, Object.keys(o.geometry.attributes).slice(0, 2)])) };
+  let at, before; // and how many had been asked for when the card was asked whether it is through
+  const gl = { TIMEOUT_EXPIRED: 1, fenceSync: () => ((before = asked.length), {}), flush() {}, deleteSync() {}, isContextLost: () => false, clientWaitSync: () => 0 };
+  const renderer = { getContext: () => gl, setRenderTarget: (t) => (at = t), compile: (list, c, s) => list.traverse((o) => asked.push([o.material, at, s === scene, Object.keys(o.geometry.attributes).slice(0, 2)])) };
   const glow = new Quad(new THREE.Material()), screen = new Quad(new THREE.Material(), true), late = new Quad(new THREE.Material());
   try {
     await foremost(renderer, target, scene, camera, [ground, house]);
@@ -38,6 +39,7 @@ test('the largest shaders of the street are asked for before it has any things, 
     assert.deepEqual(asked.map((a) => a.slice(0, 3)), [[ground, target, true], [house, target, true], [glow.material, target, false], [late.material, target, false], [screen.material, null, false]]);
     assert.ok(asked.slice(0, 2).every((a) => corners.every((n, i) => a[3][i] === n)), 'without a normal it would be another shader');
     assert.equal(scene.children.length, 0), assert.equal(at, null);
+    assert.equal(before, 5, 'it ends when the card has all of them');
   } finally {
     quads.length = 0;
   }

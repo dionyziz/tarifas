@@ -9,7 +9,7 @@ const card = (always, street, all) => (scale) => always + street * scale ** 0.8 
 const dice = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 /** beat: ms between two pictures that the screen can show. page: ms that the page needs for one. shake: how wrong the times are that it is told. hot: how many times slower a card gets that is given no rest. fuller: the same for everybody, in the course of the first minute. jumpy: how much more or less it is from one second to the next, as streets go by. Gives the last minute of three. */
-function drive({ q = HIGH, scale = 1, most = 1.333, beat, page = 4, needs, shake = 0, hot = 1, fuller = 1, jumpy = 1, seed = 1, tried }) {
+function drive({ q = HIGH, scale = 1, most = 1.333, beat, page = 4, needs, shake = 0, hot = 1, fuller = 1, jumpy = 1, seed = 1, tried, drives }) {
   const kept = [], said = [], pace = new Pace(q, scale, { rescale: () => (extra = 60), keep: (k) => kept.push(k), lower: () => (said.push('lower'), (lowered = true)), thin: () => thinned++, higher: () => said.push('higher'), settle: () => said.push('settle') }, tried), rnd = dice(seed), street = dice(seed + 99), done = [0, 0], log = [];
   let t = 0, free = 0, ready = 0, then = 0, extra = 0, lowered = false, thinned = 0, heat = 0, turn = 0, much = 1;
   pace.upTo(most);
@@ -18,7 +18,7 @@ function drive({ q = HIGH, scale = 1, most = 1.333, beat, page = 4, needs, shake
     t = Math.ceil(Math.max(t + beat / 2, free, done[0]) / beat - 1e-6) * beat;
     const now = t + (rnd() + rnd() - 1) * shake;
     if (!pace.due(now)) { free = t + 0.1; continue; }
-    if (then) pace.adapt(now - then, page), log.push({ t, ms: now - then, scale: pace.scale });
+    if (then) pace.adapt(now - then, page, drives), log.push({ t, ms: now - then, scale: pace.scale });
     then = now;
     const p = page * (0.9 + 0.2 * rnd()) + extra;
     extra = 0;
@@ -156,6 +156,10 @@ test('and nobody else: just quick enough, too slow, held to 30, a slow page, or 
   for (const how of [{ beat: 16.67, needs: card(6, 4.5, 5) }, { beat: 16.67, needs: card(10, 8, 6) }, { ...slow, needs: card(12, 8, 6) }, { ...slow, needs: card(8, 3, 2), hot: 2.5 }, { beat: 16.67, page: 13, needs: card(3, 2, 3) }, { beat: 33.3, page: 13, needs: card(3, 2, 3) }])
     assert.deepEqual(drive(how).said.filter((x) => x !== 'lower'), [], JSON.stringify(how));
   for (const seed of [1, 2, 3, 4]) assert.deepEqual(drive({ beat: 16.67, needs: card(7, 5, 5), jumpy: 1.5, seed }).said, [], 'seed ' + seed);
+});
+test('what it does behind the menu says nothing about the next level, nor about one that is only tried', () => {
+  assert.deepEqual(drive({ beat: 16.67, needs: card(3, 2, 3), drives: false }).said, []);
+  assert.deepEqual(drive({ beat: 16.67, needs: card(6, 4.5, 5), tried: true, drives: false }).said, []);
 });
 test('a level that is only tried stays if it runs as smoothly as the one before, and otherwise goes back at once', () => {
   for (const [needs, said] of [[card(6, 4.5, 5), 'settle'], [card(5, 4, 4), 'settle'], [card(12, 9, 8), 'lower'], [card(20, 12, 10), 'lower'], [card(50, 20, 10), 'lower']])
