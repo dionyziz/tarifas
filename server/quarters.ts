@@ -10,7 +10,7 @@ import { blame } from '../src/game/blame.js';
 import { LENS } from '../src/game/flow.js';
 import type { Nav } from '../src/game/nav.js';
 import type { Fault, Step } from './city';
-import { spent } from './parts';
+import { began, spent, took } from './parts';
 import { answers, type Asks, type Call, type Done, look, type Order, Quarter, type Saved, Sheet, strip, aims } from './quarter';
 import { type Car, closed, crossing, type Driver, type Ear, Numbers, standing, type Streets, Telling, there, thinner, touches } from './traffic';
 
@@ -80,7 +80,7 @@ export class Quarters {
   }
   private async step(now: number, drivers: Driver[]) {
     if (this.began && performance.now() - this.began < 1000) (this.minute.pace += performance.now() - this.began), this.minute.paces++; // longer than that, and nobody was driving
-    this.began = performance.now();
+    this.began = performance.now(), began();
     const from = performance.now(), here = new Set(drivers.map((d) => d.id)), { pages, calls } = this;
     for (const id of pages.keys()) if (!here.has(id)) pages.delete(id);
     for (const { id, x, z, here } of drivers) Object.assign(pages.get(id) ?? pages.set(id, { told: null, turn: 0, walkers: [], walked: 0 } as unknown as Page).get(id)!, { x, z, here });
@@ -129,7 +129,7 @@ export class Quarters {
     this.cost += (Math.max(spent, whole * ROOM) - this.cost) * 0.03;
     this.thin = thinner(this.thin, this.cost);
     minute.steps++, (minute.spent += spent), (minute.cars += this.cars.length), (minute.each += done.reduce((all, d) => all + d.spent, 0) / done.length), (minute.own += before + after + told);
-    done.forEach((d, k) => (work[k] += (d.spent - work[k]) * 0.03));
+    done.forEach((d, k) => ((work[k] += (d.spent - work[k]) * 0.03), took(`thread ${k}`, d.spent)));
     borders.forEach((z, k) => {
       const off = work[k + 1] - work[k];
       if (Math.abs(off) > EVEN * (work[k] + work[k + 1])) borders[k] = Math.min(borders[k + 1] ?? Infinity, Math.max(borders[k - 1] ?? -Infinity, z + MOVE * Math.sign(off)));
@@ -146,7 +146,7 @@ export class Quarters {
     const p = this.pages.get(id), from = performance.now();
     if (!p) return null;
     const said = this.telling.frame(p, this.cars, this.shown, this.last);
-    this.told += performance.now() - from;
+    this.told += performance.now() - from, spent('tell', from);
     return said;
   }
   trams(now: number): [number, number, number, number][] | undefined {

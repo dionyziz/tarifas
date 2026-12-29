@@ -22,7 +22,7 @@ import { veterans } from '../lib/veterans';
 import { why } from '../lib/why';
 import { Adverts } from './adverts';
 import { type Bought, City, type Saved, type ToPlayer, telling } from './city';
-import { lately, spent, timed } from './parts';
+import { lately, out, spent, tells, timed } from './parts';
 import { books, fares, minute, remember, returned, shifts } from './past';
 import { beats, Quarters, quarters, steps, threads } from './quarters';
 import { says } from './top';
@@ -366,7 +366,7 @@ const go = steps((now) => traffic.tick(now, city.wheels()), () => {
   const from = performance.now();
   for (const [id, l] of here) {
     const cars = l.ws.readyState === 1 && l.ws.bufferedAmount <= SLOW && traffic.frame(id);
-    if (cars) l.ws.send(cars);
+    if (cars) l.ws.send(cars), out('cars', cars.length);
   }
   spent('told', from);
 });
@@ -380,8 +380,8 @@ beats(STEP, () => {
   const from = performance.now(), now = Date.now(), cabs = city.cabs(), trams = traffic.trams(now), text = JSON.stringify({ t: 'cabs', now, cabs, trams }), on = [...here].filter(([, l]) => l.ws.readyState === 1 && l.ws.bufferedAmount <= SLOW);
   const few = beat % 10 ? telling({ t: 'cabs', now, near: true, trams }, cabs) : null;
   for (const [id, l] of on) {
-    if (!few) post(l, text);
-    else if (city.people.get(id)?.state === 'drive') post(l, l.near ? few(city.nearby(id, cabs)) : text);
+    const said = !few ? text : city.people.get(id)?.state === 'drive' ? (l.near ? few(city.nearby(id, cabs)) : text) : '';
+    if (said) post(l, said), out('cabs', said.length);
   }
   spent('cabs', from);
   const then = performance.now();
@@ -404,7 +404,8 @@ setInterval(() => {
   }
 }, SILENCE);
 
-// Without a database, at home, the city runs as if nobody had ever changed anything. CITY_LICENCES=1 npm run city: to try the queue alone. CITY_RADIO=1: with the radio. CITY_MEMBERS=1: only whoever has a pass drives. CITY_VETERANS=1: all who drive have the third channel of the radio.
+// Without a database, at home, the city runs as if nobody had ever changed anything. CITY_LICENCES=1 npm run city: to try the queue alone. CITY_RADIO=1: with the radio. CITY_MEMBERS=1: only whoever has a pass drives. CITY_VETERANS=1: all who drive have the third channel of the radio. CITY_TELLS=10: says every ten seconds how it is doing (server/parts.ts). CITY_HOUR=18.5, CITY_FULL=1: the traffic of that hour all the time, and none of it left out however late the city is (server/traffic.ts).
+tells(() => { const { each, step, cars, busy } = traffic.since(); return { driving: city.counts.driving, waiting: city.counts.waiting, cars, thin: Math.round(traffic.state.thin * 100) / 100, step, each, busy }; });
 const { CITY_LICENCES, CITY_RADIO, CITY_MEMBERS, CITY_VETERANS } = process.env;
 if (CITY_LICENCES || CITY_RADIO || CITY_MEMBERS) city.change({ ...city.settings, licences: +CITY_LICENCES! || city.settings.licences, radio: +CITY_RADIO! || 0, members: !!CITY_MEMBERS });
 if (CITY_VETERANS) setInterval(() => city.veterans(city.younger), 1000);

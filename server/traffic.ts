@@ -35,8 +35,9 @@ const HONK = 300; // milliseconds that a horn is passed on
 // Milliseconds that a tick may take on average, with everything that is told about it. Above that there are fewer cars for everybody, and below the second number slowly more again.
 // Above OVER it is late at most of its steps, as when others on the same host want the processors all at once: then three times as quickly.
 const OVER = 92, FULL = 78, EASY = 72, FEWEST = 0.45;
+const HOUR = +(process.env.CITY_HOUR || 0); // for a trial: two of them can only be compared if both have the traffic of the same hour
 /** How full the streets may be from now on, if a tick has cost so much on average. */
-export const thinner = (thin: number, cost: number) => (cost > FULL ? Math.max(FEWEST, thin - (cost > OVER ? 0.003 : 0.001)) : cost < EASY ? Math.min(1, thin + 0.001) : thin);
+export const thinner = (thin: number, cost: number) => (process.env.CITY_FULL ? 1 : cost > FULL ? Math.max(FEWEST, thin - (cost > OVER ? 0.003 : 0.001)) : cost < EASY ? Math.min(1, thin + 0.001) : thin);
 const SEEN = { check: 45, closed: 32 }, AROUND = 40; // metres from which one sees that the police stop people, or that a street is closed, and within which other cars are the same queue
 const RUSH = 60; // tries at once to put a car around somebody who has just got here, four ticks long: more would keep the others waiting
 
@@ -175,7 +176,7 @@ export class Streets {
   }
   /** One step of the whole traffic, ten times a second. */
   tick(now: number, drivers: Driver[]): void | Promise<boolean> {
-    const from = performance.now(), { flow } = this, dt = Math.min(0.25, (now - this.last) / 1000), hour = hourAt(now), seen = new Set(drivers.map((d) => d.id));
+    const from = performance.now(), { flow } = this, dt = Math.min(0.25, (now - this.last) / 1000), hour = HOUR || hourAt(now), seen = new Set(drivers.map((d) => d.id));
     this.last = now;
     this.beat++;
     this.spare();
