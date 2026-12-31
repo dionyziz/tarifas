@@ -37,6 +37,8 @@ pub fn fetch(id: f64, p: String, to: To) {
 pub fn to_page(c: Come) { let _ = COME.0.lock().unwrap().send(c); }
 pub fn open(id: f64, d: Vec<u8>) { aside(move || match crate::paper::decode(&d) { Some((w, h, sheet)) => come(id, "open", sheet as i32, &format!("{w} {h}"), vec![]), None => come(id, "open", 0, "", vec![]) }); }
 
+// one without it opens, looks right on the first page, and nobody can play with it
+const _: () = assert!(!cfg!(feature = "players") || option_env!("SERVER").is_some(), "SERVER has to say where the game is, https://..., when this is built for players");
 /// https://..., or nothing: then the game plays alone. SERVER=none for that, or another address, for tests.
 pub static SERVER: LazyLock<String> = LazyLock::new(|| match crate::switch("SERVER") { Ok(s) if s == "none" => String::new(), Ok(s) => s.trim_end_matches('/').into(), Err(_) => option_env!("SERVER").unwrap_or("").into() });
 /// The city lies behind the web's own address there; at home it has a port for itself, and the game asks for that.
