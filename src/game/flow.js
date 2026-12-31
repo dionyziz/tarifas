@@ -6,6 +6,7 @@ import { LENS } from './lens.js';
 import { FROM, lookOf } from './lines.js';
 import { lightState } from './nav.js';
 import { CAB, takes } from './check.js';
+import { Places, Ways } from './quick.js';
 import { BEHIND, stays } from './rubbish.js';
 import { Squares } from './squares.js';
 import { STANDS } from './stands.js';
@@ -224,6 +225,7 @@ export class Flow {
     this.until = Infinity; // not after this moment
     this.surveys = 0; // how many drivers may still have their streets looked up again in this step
     this.thrift = false; // whoever is far from every driver, or stands, is worked out less often
+    this.quick = false; // the newer code, in the cities that try it (quick in lib/settings.ts)
     this.beat = this.born = 0;
     this.cars = [];
     this.cabs = []; // driven by people: everybody here has to mind them
@@ -277,19 +279,27 @@ export class Flow {
   }
   /** Notes where everybody is. */
   sort() {
+    if (this.quick && !(this.cells instanceof Places)) this.quicken();
     this.cells.clear();
-    this.nine.clear();
+    this.nine?.clear();
     for (const c of this.cars) this.cells.put(c);
     for (const c of this.guests) this.cells.put(c);
     this.sorted = true;
   }
+  quicken() {
+    (this.cells = new Places(CELL, 4096)), (this.nine = null);
+    for (const [k, size] of [['eyes', NEAR], ['wary', WARY], ['fast', REGARD], ['odd', CELL], ['still', CELL], ['afoot', AFOOT]]) this[k] = new Places(size);
+    (this.aside = []), (this.kerbs = []), (this.nav.quick = true);
+  }
   /** Calls f with every car that may be within r metres of a place, as they were noted last. */
   eachNear(x, z, r, f) {
+    if (!this.nine) return this.cells.each(x, z, r, f);
     const i1 = Math.floor((x + r) / CELL), j1 = Math.floor((z + r) / CELL);
     for (let i = Math.floor((x - r) / CELL); i <= i1; i++) for (let j = Math.floor((z - r) / CELL); j <= j1; j++) this.cells.get(i, j)?.forEach(f);
   }
   /** The cars in the square of a place and in the eight around it. */
   around(x, z) {
+    if (!this.nine) return this.cells.nine(Math.floor(x / CELL), Math.floor(z / CELL), false);
     const i = Math.floor(x / CELL), j = Math.floor(z / CELL), known = this.nine.get(i, j);
     if (known) return known;
     const near = this.nine.list(i, j);
@@ -303,7 +313,7 @@ export class Flow {
   // ---------------------------------------------------------------- paths
   /** These streets are no longer here (pieces.js). */
   forget(gone) {
-    this.grid = null;
+    this.grid = this.known = null;
     for (const [key, p] of this.pieces) if ([p.e, p.from?.e, p.to?.e].some((e) => gone.has(e))) this.pieces.delete(key);
   }
   /** Is a street that this car is on, or about to take, no longer here? On a page they go one at a time, and `forget` hears of it only when all of a piece are gone. That is far from the cab, but a cab that is put
@@ -981,6 +991,23 @@ export class Flow {
     if (p.streets && Math.abs(p.x - p.streets.x) < 40 && Math.abs(p.z - p.streets.z) < 40 && ((p.streets.turn === turn && p.streets.mark === mark) || (this.thrift && this.surveys-- <= 0))) return p.streets;
     const R = FAR - 40, list = [], cum = [];
     let sum = 0, theirs = 0, wide = 0;
+    if (!this.nine) {
+      const W = (this.known ??= this.ofStreets()), n = W.mains(p.x - R, p.z - R, p.x + R, p.z + R), { part } = this, closed = shut.edges.size > 0, police = checks.lines.size > 0;
+      for (let q = 0; q < n; q++) {
+        const i = W.out[q], dx = W.x[i] - p.x, dz = W.z[i] - p.z, r = R + W.len[i] / 2;
+        if (dx * dx + dz * dz > r * r * 1.000001 || Math.hypot(dx, dz) > r) continue; // hypot is many times slower than this, and only right at the edge the two may not agree
+        const e = W.edges[i];
+        if (closed && shut.has(e)) continue;
+        for (let k = 2 * i + 1; k >= 2 * i + W.one[i]; k--) {
+          const dir = k & 1 ? 1 : -1, o = police ? checks.lines.get(id(e, dir)) : undefined, each = e.len * W.many[k] * W.crowd[i];
+          if (part) wide = Math.max(wide, Math.abs(part.end(e, dir) - p.z));
+          if (part && !part.mine(e, dir)) theirs += o ? Math.max(o.s * crowd(e), DRAW) * W.many[k] : each;
+          else if (o) list.push({ e, dir, long: o.s }), cum.push((sum += Math.max(o.s * crowd(e), DRAW) * W.many[k]));
+          else list.push(W.way(k)), cum.push((sum += each));
+        }
+      }
+      return (p.streets = { x: p.x, z: p.z, turn, wide, mark: part?.mark(p, wide), list, cum, sum, all: sum + theirs });
+    }
     for (const e of this.mains(p.x - R, p.z - R, p.x + R, p.z + R)) {
       if (shut.has(e)) continue;
       const [x, z] = this.nav.at(e, e.len / 2);
@@ -995,11 +1022,26 @@ export class Flow {
     }
     return (p.streets = { x: p.x, z: p.z, turn, wide, mark: this.part?.mark(p, wide), list, cum, sum, all: sum + theirs });
   }
+  /** Of the streets for `rim` those that may have a part in it. */
+  rimmed(x, z, R, p) {
+    const W = (this.known ??= this.ofStreets()), n = W.mains(x - R, z - R, x + R, z + R), out = [];
+    for (let q = 0; q < n; q++) {
+      const i = W.out[q], dx = W.ax[i] - p.x, dz = W.az[i] - p.z, r = RIM + W.len[i];
+      if (dx * dx + dz * dz <= r * r * 1.000001) out.push(W.edges[i]);
+    }
+    return out;
+  }
+  ofStreets() {
+    this.mains(0, 0, 0, 0); // so that there is a `grid`
+    const { grid } = this;
+    this.grid = null; // all that is in it is in there now, and every thread has its own
+    return new Ways(this.nav.edges, Object.assign(grid, { nav: this.nav }), (e, dir) => this.lanes(e, dir), crowd);
+  }
   /** The lanes just beyond what somebody who drives fast can see. */
   rim(p) {
     const c = Math.cos(p.h), s = Math.sin(p.h), mx = p.x + c * RIM * 0.6, mz = p.z + s * RIM * 0.6, R = RIM * 0.95, list = [], cum = [];
     let sum = 0;
-    for (const e of this.mains(mx - R, mz - R, mx + R, mz + R)) {
+    for (const e of this.nine ? this.mains(mx - R, mz - R, mx + R, mz + R) : this.rimmed(mx, mz, R, p)) {
       if (this.nav.shut.has(e)) continue;
       const ways = (e.one ? [1] : [1, -1]).filter((dir) => this.mine(e, dir));
       if (!ways.length) continue;
@@ -1042,7 +1084,8 @@ export class Flow {
       if (p.fresh || !(p.due-- > 0)) {
         (p.has = p.long = 0), (p.due = 5);
         let fed = 0;
-        this.eachNear(p.x, p.z, NEAR, (c) => {
+        if (!this.nine) this.cells.within(p.x, p.z, NEAR, (c) => { if (!c.guest && !c.lined) p.has++, long(c.kind) && p.long++, c.fed > 45 && fed++; });
+        else this.eachNear(p.x, p.z, NEAR, (c) => {
           if (!c.guest && !c.lined && (c.x - p.x) ** 2 + (c.z - p.z) ** 2 < NEAR * NEAR) p.has++, long(c.kind) && p.long++, c.fed > 45 && fed++;
         });
         p.jam = clamp(1.5 * (fed / Math.max(p.has, 20) - 0.12), 0, 0.45); // where many have waited for longer than one red light, fewer come after them until it moves again
@@ -1150,7 +1193,7 @@ export class Flow {
   add(c) {
     this.cars.push(c);
     this.cells.put(c);
-    this.nine.clear();
+    this.nine ? this.nine.clear() : this.cells.forget();
   }
 
   // ---------------------------------------------------------------- geometry of one car
@@ -1970,9 +2013,12 @@ export class Flow {
     this.eyes.spread(drivers);
     for (const o of this.cabs) (o.slows = tick > 0 && o.sped !== undefined ? clamp((o.v - o.sped) / tick, -9, 0) : 0), (o.sped = o.v); // the page says how fast they are, not how hard they brake
     this.wary.spread(this.cabs), this.fast.spread(this.cabs);
+    if (!this.nine) this.strays();
+    else {
     const some = (which) => (guests.length ? [...cars.filter(which), ...guests.filter(which)] : cars.filter(which));
     this.odd.spread(some((c) => Math.abs(c.side) > 0.7));
     this.still.spread(some((c) => c.halt > PULL));
+    }
     for (let n = cars.length - 1; n >= 0; n--) {
       const c = cars[n];
       const lost = this.lost(c);
@@ -2011,6 +2057,18 @@ export class Flow {
       for (const p of keep) p.hits?.clear(), p.over?.clear();
       this.many = Math.max(MANY, this.pieces.size * 1.5); // with a hundred drivers that many are in use, and to look through them at every step would double the work
     }
+  }
+  /** `odd` and `still` in one go, and without a new list of either at each step. */
+  strays() {
+    const { cars, guests, aside, kerbs } = this;
+    let a = 0, k = 0;
+    for (const all of [cars, guests]) for (let q = 0; q < all.length; q++) {
+      const c = all[q];
+      if (Math.abs(c.side) > 0.7) aside[a++] = c;
+      if (c.halt > PULL) kerbs[k++] = c;
+    }
+    (aside.length = a), (kerbs.length = k);
+    this.odd.spread(aside), this.still.spread(kerbs);
   }
   /** How far along a lane the first car waits for the police. */
   before(o, L) {

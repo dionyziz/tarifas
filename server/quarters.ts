@@ -30,10 +30,10 @@ export const quarters = (processors = availableParallelism(), first = CITY.id ==
   +(process.env.CITY_QUARTERS || 0) || Math.max(1, alone ? Math.min(8, processors - 2) : first ? Math.min(8, processors - 2, Math.max(4, Math.floor(processors / 2))) : Math.min(4, Math.floor(processors / 4)));
 
 /** A thread for each. */
-export async function threads(many: number) {
+export async function threads(many: number, quick = false) {
   const memory = Array.from({ length: many }, () => new SharedArrayBuffer(Sheet.bytes));
   const crews = memory.map((_, at): Crew & { ready: Promise<unknown> } => {
-    const worker = new Worker(new URL('./quarter.thread.ts', import.meta.url), { workerData: { at, memory } }), waiting: { ok: (v: never) => void; no: (e: Error) => void }[] = [];
+    const worker = new Worker(new URL('./quarter.thread.ts', import.meta.url), { workerData: { at, memory, quick } }), waiting: { ok: (v: never) => void; no: (e: Error) => void }[] = [];
     let was = worker.performance.eventLoopUtilization(), ended = false;
     worker.on('message', ({ said, wrong }) => { const w = waiting.shift(); wrong ? w?.no(new Error(wrong)) : w?.ok(said as never); });
     worker.on('exit', (code) => { if (!ended) throw new Error(`quarter ${at} has ended: ${code}`); }); // the whole city starts anew then, as if it had been that one itself

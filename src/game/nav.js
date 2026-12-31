@@ -348,6 +348,20 @@ export class Nav {
 
   nearest(x, z, R, ok) {
     let bd = R, hit = null;
+    if (this.quick) { // the squares one after the other, and no Set of what is in them: what is in two of them is looked at twice, and the first to be nearest stays
+      const { m, s } = this.hash, i1 = Math.floor((x + R) / s), j1 = Math.floor((z + R) / s);
+      for (let i = Math.floor((x - R) / s); i <= i1; i++) for (let j = Math.floor((z - R) / s); j <= j1; j++) {
+        const l = m.get(i * 100003 + j);
+        if (l) for (let q = 0; q < l.length; q++) {
+          const { e, k } = l[q], a = e.pts[k - 1], b = e.pts[k], dx = b[0] - a[0], dz = b[1] - a[1];
+          const t = Math.min(Math.max(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0), 1), px = a[0] + dx * t, pz = a[1] + dz * t, ex = px - x, ez = pz - z;
+          if (ex * ex + ez * ez > bd * bd * 1.000001) continue; // see `survey` in flow.js
+          const d = Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z);
+          if (d < bd && (!ok || ok(e))) (bd = d), (hit = { e, d, s: e.cum[k - 1] + (e.cum[k] - e.cum[k - 1]) * t, x: px, z: pz });
+        }
+      }
+      return hit;
+    }
     for (const { e, k } of this.hash.query(x - R, z - R, x + R, z + R)) {
       if (ok && !ok(e)) continue;
       const a = e.pts[k - 1], b = e.pts[k], dx = b[0] - a[0], dz = b[1] - a[1];

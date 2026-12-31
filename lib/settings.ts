@@ -63,6 +63,7 @@ export const Settings = z.object({
   perAddress: z.number().int().min(0).max(ADDRESS).catch(100), // how many without a pass may be in one city at the same time from one address, waiting or at the wheel (server/doorstep.ts). Strangers share one on a mobile network. 0: no limit
   open: z.array(z.string()).catch([]), // the cities that everybody may see, besides the first (lib/cities.ts)
   direct: z.array(z.string()).catch([]), // the cities whose pages call the city's own machine, at its own name (lib/straight.ts), and the front only if that fails. Its machine has to answer there first
+  quick: z.array(z.string()).catch([]), // the cities whose traffic runs the newer code (Flow.quick in src/game/flow.js), so that it can be tried in a small one first. A city looks when it starts, and the cars go over with it: on and off both take a restart of that city
   members: z.boolean().catch(false), // only whoever has a pass drives in this one, for the first hours of a new city: nobody else gets a licence (server/city.ts). The others see it, and are offered a pass at its door
   breaks: z.number().int().min(EVERY[0]).max(EVERY[1]).catch(15), // minutes of music between two breaks on the cars' radios (server/adverts.ts)
   quiet: z.record(z.string(), z.number()).catch({}), // players that an admin, or a strike, has taken off the air, and until when. In the database there are passes among them, by their ids: see through()

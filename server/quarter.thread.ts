@@ -5,8 +5,9 @@ import { answers, Quarter } from './quarter';
 import { Sheet } from './sheet';
 import { streets } from './traffic';
 
-const { at, memory } = workerData as { at: number; memory: SharedArrayBuffer[] };
-const answer = answers(new Quarter(streets(), at, memory.map((m) => new Sheet(m))));
+const { at, memory, quick } = workerData as { at: number; memory: SharedArrayBuffer[]; quick: boolean };
+const quarter = new Quarter(streets(), at, memory.map((m) => new Sheet(m))), answer = answers(quarter);
+quarter.flow.quick = quick;
 parentPort!.on('message', ([what, arg]) => {
   try {
     const said = answer(what, arg);

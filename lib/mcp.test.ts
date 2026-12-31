@@ -379,6 +379,10 @@ test('the city', async () => {
   assert.equal((await good('change_settings', { city: 'patra', own_door: true })).now.own_door, true);
   assert.deepEqual([(await settled()).direct, (await good('get_city')).settings.own_door, (await good('get_city', { city: 'patra' })).settings.own_door], [['patra'], undefined, true]);
   assert.equal((await good('change_settings', { city: 'patra', own_door: false })).now.own_door, undefined);
+  // the newer code of the traffic, for one city
+  assert.equal((await good('change_settings', { city: 'larissa', quick_traffic: true })).now.quick_traffic, true);
+  assert.deepEqual([(await settled()).quick, (await good('get_city')).settings.quick_traffic, (await good('get_city', { city: 'larissa' })).settings.quick_traffic], [['larissa'], undefined, true]);
+  assert.equal((await good('change_settings', { city: 'larissa', quick_traffic: false })).now.quick_traffic, undefined);
   await (await db()).insert(s.webs).values({ at: new Date(), copy: 'aaa', commit: 'abc1234', busy: 0.25, used: 0.4, mb: 300, routes: { '/play/beat': [10, 1, 0, 500, 200, 0] } });
   const site = await good('get_website');
   assert.deepEqual([site.copies[0].commit, site.copies[0].at_work_percent, site.processors_of_the_front.website, site.routes.rows], ['abc1234', 25, 0.4, [['/play/beat', 10, 1, 0, 50, 200, 0]]]);

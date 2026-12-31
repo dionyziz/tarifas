@@ -135,11 +135,12 @@ const moderator = new Moderator({
   company: (ids) => city.company(ids),
 });
 const aside = (id: string, m: object) => post(here.get(id), JSON.stringify(m)), many = quarters();
+const quick = !!process.env.CITY_QUICK || (!!key('DATABASE_URL') && (await settled().then((s) => s.quick.includes(CITY.id), () => false))); // without an answer the older code: a city has to start all the same
 let traffic: Streets | Quarters; // who drives the other cars: we do, or several threads on a machine that has the processors for it
 if (many > 1) {
-  const starting = threads(many), nav = streets(), { crews, sheets } = await starting; // all of them read the map at the same time
+  const starting = threads(many, quick), nav = streets(), { crews, sheets } = await starting; // all of them read the map at the same time
   traffic = new Quarters(nav, crews, sheets, aside);
-} else traffic = new Streets(streets(), aside);
+} else (traffic = new Streets(streets(), aside)).flow.quick = quick;
 const jams = new Jams(traffic.nav); // where the cars stand still
 const adverts = new Adverts({
   now: Date.now,
