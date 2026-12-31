@@ -34,6 +34,8 @@ h2 { font-size: clamp(26px, 4vw, 36px); font-weight: 900; line-height: 1.1; lett
 .rank svg:last-child { width: 150px; margin-top: auto; padding: 22px 0 6px; overflow: visible; }
 .rank .lit { filter: drop-shadow(0 0 7px #ffe58a); }
 .rank svg text { font-family: Commissioner, sans-serif; font-weight: 900; }
+.opens ol + p { margin-top: 18px; }
+.opens code { font-size: .9em; overflow-wrap: anywhere; }
 .opens { padding: 48px var(--side) 0; }
 .opens h2 { margin-bottom: 8px; }
 .opens :is(p, li) { max-width: 62ch; }

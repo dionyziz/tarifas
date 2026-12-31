@@ -9,6 +9,12 @@ test('a cab is free once its file has an address, and nothing but an address is 
   assert.deepEqual(rank({}).map((c) => c.id), ['mac', 'windows', 'linux', 'android', 'ios']);
 });
 
+test('the first opening is explained where nobody has checked the file, and on the Mac when an admin says so', () => {
+  const of = { url: 'https://example.com/a', version: '0.2.1' }, told = (mac: boolean) => rank({ mac: { ...of, unchecked: mac }, windows: of, linux: of, android: of }).filter((c) => c.unchecked).map((c) => c.id);
+  assert.deepEqual([told(true), told(false)], [['mac', 'windows', 'linux'], ['windows', 'linux']]);
+  assert.deepEqual(rank({}).filter((c) => c.unchecked), []);
+});
+
 test('the letters go to us with their lines apart', () => {
   for (const l of [CALL, FAULTS]) assert.match(l, /^mailto:hello@tarifas\.cab\?subject=[^&]+&body=.*%0D%0A/);
 });

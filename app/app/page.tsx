@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
+import type { ReactNode } from 'react';
 import { shared } from '@/app/shared';
 import { newest } from '@/lib/releases';
 import { MAIL } from '@/lib/site';
@@ -25,6 +26,26 @@ const Cab = ({ lit }: { lit: boolean }) => (
     <g fill="#a8a392"><circle cx="46" cy="62" r="7" /><circle cx="154" cy="62" r="7" /></g>
   </svg>
 );
+
+/** What the first opening asks on the systems other than the Mac. */
+const FIRST: Partial<Record<string, ReactNode>> = {
+  windows: <>
+    <p>Δεν έχει ψηφιακή υπογραφή, γι’ αυτό τα Windows προειδοποιούν. Αυτά γίνονται μία φορά, μετά ανοίγει κανονικά.</p>
+    <ol>
+      <li>Αν ο browser πει ότι το αρχείο δεν κατεβαίνει συχνά, διαλέξτε να το κρατήσετε.</li>
+      <li>Ανοίξτε το αρχείο που κατέβηκε. Αν βγει μπλε παράθυρο με προειδοποίηση, πατήστε «Περισσότερες πληροφορίες» και μετά «Εκτέλεση οπωσδήποτε».</li>
+      <li>Μόλις τελειώσει η εγκατάσταση, ανοίγει. Μετά τη βρίσκετε στην επιφάνεια εργασίας.</li>
+    </ol>
+    <p>Αν τα Windows 11 δεν την αφήνουν καθόλου, παίξτε <a href="/">στον browser</a>. Μην κλείσετε καμία προστασία για εμάς.</p>
+  </>,
+  linux: <>
+    <p>Στη σελίδα που ανοίγει είναι δύο αρχεία. Χρειάζεστε το ένα.</p>
+    <ol>
+      <li><b>Σε Ubuntu, Mint και Debian</b> κατεβάστε το αρχείο .deb και ανοίξτε το με την εφαρμογή που εγκαθιστά προγράμματα. Από τερματικό: <code>sudo apt install ./tarifas_amd64.deb</code></li>
+      <li><b>Σε Fedora, Arch και τις υπόλοιπες</b> κατεβάστε το AppImage. Με δεξί κλικ, στις «Ιδιότητες», επιτρέψτε την εκτέλεση και ανοίξτε το. Αν δεν ανοίγει, ίσως λείπει το πακέτο <code>fuse3</code>.</li>
+    </ol>
+  </>,
+};
 
 export default async function Page() {
   await connection(); // an admin changes the versions while this runs
@@ -58,7 +79,7 @@ export default async function Page() {
         </ol>
       </section>
 
-      {its.unchecked && <section className="opens" id="opens">
+      {its.unchecked && !FIRST[its.id] && <section className="opens" id="opens">
         <h2>Πώς ανοίγει την πρώτη φορά</h2>
         <p>Η Apple δεν την έχει ελέγξει ακόμα, γι’ αυτό το Mac δεν την ανοίγει αμέσως. Αυτά γίνονται μία φορά, μετά ανοίγει κανονικά.</p>
         <ol>
@@ -69,6 +90,8 @@ export default async function Page() {
           <li>Θα σας ξαναρωτήσει. Πατήστε πάλι «Άνοιγμα οπωσδήποτε», όχι το μπλε, και βάλτε τον κωδικό του Mac σας.</li>
         </ol>
       </section>}
+
+      {its.unchecked && FIRST[its.id] && <section className="opens" id="opens"><h2>Πώς ανοίγει την πρώτη φορά</h2>{FIRST[its.id]}</section>}
 
       <section className="faults">
         <h2>Βρήκατε βλάβη;</h2>
