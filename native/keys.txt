@@ -1,1 +1,2 @@
 # Whose lists of files the desktop app takes (src/follow.rs): public keys, Ed25519, the 32 bytes in Base64, one in a line. How to make one, and how to change it: docs/apps.md, 4
+9C8Q6WgohHjGC+qi5Hcqsn4dQa3VfliUmg0gJY+KodU=
