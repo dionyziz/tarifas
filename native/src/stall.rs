@@ -35,7 +35,13 @@ pub fn machine() -> (i64, isize, f64) {
     unsafe { libc::getrusage(libc::RUSAGE_SELF, &mut u); libc::getloadavg(l.as_mut_ptr(), 3); }
     (u.ru_majflt, objc2_foundation::NSProcessInfo::processInfo().thermalState().0, l[0])
 }
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+pub fn machine() -> (i64, isize, f64) {
+    let (mut u, mut l) = (unsafe { std::mem::zeroed::<libc::rusage>() }, [0f64; 3]);
+    unsafe { libc::getrusage(libc::RUSAGE_SELF, &mut u); libc::getloadavg(l.as_mut_ptr(), 3); }
+    (u.ru_majflt, 0, l[0])
+}
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub fn machine() -> (i64, isize, f64) { (0, 0, 0.) }
 
 /// What grows? Memory of the card, swap of the whole machine, how short the system finds it (1 well, 2, 4 very short), all in MB.
@@ -61,7 +67,7 @@ fn grown_() -> (u64, u64, i32) {
 }
 #[cfg(not(target_os = "macos"))]
 pub fn grown() -> (u64, u64, i32) { grown_() }
-/// Windows says how much of its memory is in use, and we make the Mac's levels of that.
+/// Windows says how much of its memory is in use, and we make the Mac's levels of that. What it has promised to all programs has an end of its own, and may reach it while there is still memory free.
 #[cfg(windows)]
 fn grown_() -> (u64, u64, i32) {
     #[repr(C)]
@@ -70,9 +76,19 @@ fn grown_() -> (u64, u64, i32) {
     unsafe extern "system" { fn GlobalMemoryStatusEx(s: *mut Status) -> i32; }
     let mut s = Status { size: size_of::<Status>() as u32, load: 0, sizes: [0; 7] };
     unsafe { GlobalMemoryStatusEx(&mut s); }
-    (0, 0, if s.load >= 97 { 4 } else if s.load >= 93 { 2 } else { 1 })
+    let (most, left) = (s.sizes[2].max(1), s.sizes[3]);
+    let load = (s.load as u64).max(100 - left.min(most) * 100 / most);
+    (0, 0, if load >= 97 { 4 } else if load >= 93 { 2 } else { 1 })
 }
-#[cfg(not(any(windows, target_os = "macos")))]
+/// The same from what Linux counts: what it could still give to somebody, of all there is.
+#[cfg(target_os = "linux")]
+fn grown_() -> (u64, u64, i32) {
+    let all = std::fs::read_to_string("/proc/meminfo").unwrap_or_default();
+    let get = |k: &str| all.lines().find_map(|l| l.strip_prefix(k)?.split_whitespace().next()?.parse::<u64>().ok()).unwrap_or(0);
+    let (total, free) = (get("MemTotal:").max(1), get("MemAvailable:"));
+    (0, get("SwapTotal:").saturating_sub(get("SwapFree:")) >> 10, if free * 100 < total * 3 { 4 } else if free * 100 < total * 7 { 2 } else { 1 })
+}
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 fn grown_() -> (u64, u64, i32) { (0, 0, 1) }
 
 /// One round of the program, from the end of the last one.
@@ -174,5 +190,7 @@ fn relief() {
     let (ms, less) = (from.elapsed().as_millis(), was.saturating_sub(crate::play::memory()));
     if less > 50 || ms > 50 { println!("{:8.0} [back] {less} MB given back in {ms} ms", crate::js::uptime()); }
 }
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+fn relief() { unsafe { libc::malloc_trim(0) }; }
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 fn relief() {}

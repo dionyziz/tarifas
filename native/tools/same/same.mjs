@@ -1,15 +1,17 @@
-// Every page of the game in the app and in Chrome, side by side: node native/tools/same/same.mjs <Tarifas.app> <bundle folder> <folder for pictures and list> [only,these] , from the top of the repository, with the web's server (SERVER, plain http) running. SIZE=640x420: a window of that size.
+// Every page of the game in the app and in Chrome, side by side: node native/tools/same/same.mjs <Tarifas.app, Tarifas.exe, or tarifas on Linux> <bundle folder> <folder for pictures and list> [only,these] , from the top of the repository, with the web's server (SERVER, plain http) running. SIZE=640x420: a window of that size.
 import { spawn } from 'node:child_process'; import { createServer } from 'node:http'; import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { homedir, tmpdir } from 'node:os'; import { basename, join, resolve } from 'node:path';
 const [app, bundle, to, only] = process.argv.slice(2), out = resolve(to), here = (f) => readFileSync(new URL(f, import.meta.url), 'utf8'), wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), { SERVER, SIZE = '' } = process.env;
 mkdirSync(out, { recursive: true });
 const pages = here('pages.js') + (only ? `\nPAGES = PAGES.filter(([n]) => ${JSON.stringify(only.split(','))}.includes(n) || n === 'menu' || n === 'street');\n` : '');
 
 // ---- the app
-const own = join(homedir(), 'Library/Application Support/cab.tarifas.desktop/web.json'), log = join(homedir(), 'Library/Logs/cab.tarifas.desktop/log.txt');
+const WINDOWS = process.platform === 'win32', LINUX = process.platform === 'linux';
+const kept = WINDOWS ? join(process.env.LOCALAPPDATA, 'cab.tarifas.desktop') : LINUX ? join(homedir(), '.local/share/cab.tarifas.desktop') : join(homedir(), 'Library/Application Support/cab.tarifas.desktop'), own = join(kept, 'web.json'), log = WINDOWS ? join(kept, 'log.txt') : LINUX ? join(homedir(), '.local/state/cab.tarifas.desktop/log.txt') : join(homedir(), 'Library/Logs/cab.tarifas.desktop/log.txt');
 rmSync(own, { force: true }), rmSync(log, { force: true });
-writeFileSync(join(out, 'try.js'), `globalThis.SHOTS = ${JSON.stringify(out)};\nhost.wish('page ' + ${JSON.stringify(here('boxes.js').replace(/^\/\/.*$/gm, ''))});\n${pages}\n${here('app.js')}`);
+writeFileSync(join(out, 'try.js'), `globalThis.SHOTS = ${JSON.stringify(out.replaceAll('\\', '/'))};\nhost.wish('page ' + ${JSON.stringify(here('boxes.js').replace(/^\/\/.*$/gm, ''))});\n${pages}\n${here('app.js')}`);
 // by `open`, or the system lets nobody take a picture of the screen for it
-const a = spawn('open', ['-n', '-W', ...Object.entries({ SERVER, SIZE, TRY: join(out, 'try.js') }).flatMap(([k, v]) => (v ? ['--env', `${k}=${v}`] : [])), resolve(app)], { stdio: 'ignore' });
+const vars = Object.entries({ SERVER, SIZE, TRY: join(out, 'try.js') }).filter(([, v]) => v);
+const a = WINDOWS || LINUX ? spawn(resolve(app), { stdio: 'ignore', env: { ...process.env, ...Object.fromEntries(vars), LOG: '1' } }) : spawn('open', ['-n', '-W', ...vars.flatMap(([k, v]) => ['--env', `${k}=${v}`]), resolve(app)], { stdio: 'ignore' });
 const over = new Promise((ok) => a.on('exit', ok));
 await Promise.race([over, wait(300_000)]), a.kill();
 const seen = new Map();
@@ -34,7 +36,7 @@ const web = createServer(async (q, r) => {
   r.writeHead(200, { 'content-type': TYPES[at.split('.').at(-1)] ?? 'application/octet-stream' }).end(d);
 }).listen(5989);
 const place = mkdtempSync(join(tmpdir(), 'same-'));
-const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [`--user-data-dir=${place}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--mute-audio', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(WINDOWS ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : LINUX ? 'google-chrome' : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [`--user-data-dir=${place}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--mute-audio', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', 'about:blank'], { stdio: 'ignore' });
 const end = async (code) => { chrome.kill(); await wait(1200); rmSync(place, { recursive: true, force: true, maxRetries: 5 }); process.exit(code); };
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => end(1));
 let port; for (let k = 0; k < 300 && !port; k++) { await wait(100); try { port = readFileSync(join(place, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch { /* not yet */ } }

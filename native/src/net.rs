@@ -58,7 +58,8 @@ fn took(line: &str) {
     crate::files::keep(&self::jar(), &jar.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("\n"));
 }
 
-static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| ureq::Agent::config_builder().http_status_as_error(false).tls_config(ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).build()).timeout_global(Some(Duration::from_secs(60))).user_agent("tarifas-desktop").build().into());
+pub fn tls() -> ureq::tls::TlsConfig { ureq::tls::TlsConfig::builder().provider(if cfg!(any(windows, target_os = "macos")) { ureq::tls::TlsProvider::NativeTls } else { ureq::tls::TlsProvider::Rustls }).build() }
+static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| ureq::Agent::config_builder().http_status_as_error(false).tls_config(tls()).timeout_global(Some(Duration::from_secs(60))).user_agent("tarifas-desktop").build().into());
 /// Where the passengers' ears are: the web's code goes there straight, with a pass for one time from our server. No other house is spoken to.
 const EARS: &str = "api.elevenlabs.io";
 fn abroad(url: &str) -> bool { (url.starts_with("https://") || url.starts_with("wss://")) && host(url) == EARS }
@@ -147,7 +148,11 @@ fn line(id: f64, url: &str, rx: Receiver<Say>) -> Result<i32, String> {
     let (mut ws, _) = tungstenite::connect(q).map_err(|e| e.to_string())?;
     // one thread for both ways: it listens for a moment, then looks whether there is something to say
     let short = Some(Duration::from_millis(5));
-    let _ = match ws.get_mut() { MaybeTlsStream::Plain(s) => s.set_nodelay(true).and(s.set_read_timeout(short)), MaybeTlsStream::NativeTls(s) => { let s = s.get_ref(); s.set_nodelay(true).and(s.set_read_timeout(short)) }, _ => Ok(()) };
+    let _ = match ws.get_mut() { MaybeTlsStream::Plain(s) => s.set_nodelay(true).and(s.set_read_timeout(short)),
+        #[cfg(not(any(windows, target_os = "macos")))]
+        MaybeTlsStream::Rustls(s) => { let s = s.get_ref(); s.set_nodelay(true).and(s.set_read_timeout(short)) },
+        #[cfg(any(windows, target_os = "macos"))]
+        MaybeTlsStream::NativeTls(s) => { let s = s.get_ref(); s.set_nodelay(true).and(s.set_read_timeout(short)) }, _ => Ok(()) };
     come(id, "open", 0, "", vec![]);
     loop {
         match ws.read() {

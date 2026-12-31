@@ -23,6 +23,7 @@ mod lib {
         let l = unsafe { match crate::switch("ANGLE") { Ok(p) => dlopen(CString::new(p).unwrap().as_ptr(), 2), Err(_) => dlopen(AT.as_ptr(), 2) } };
         (!l.is_null()).then_some(l)
     }
+    pub fn screen() -> P { null_mut() }
     pub fn find(l: P, name: &str) -> P {
         let there = |n: String| unsafe { dlsym(l, CString::new(n).unwrap().as_ptr()) };
         let p = there(name.into());
@@ -34,19 +35,52 @@ mod lib {
 mod lib {
     use super::*;
     #[link(name = "kernel32")]
-    unsafe extern "system" { fn LoadLibraryA(p: *const c_char) -> P; fn GetProcAddress(l: P, n: *const c_char) -> P; }
-    /// ANGLE: the folder with libEGL.dll and libGLESv2.dll, for the trial that of the Chrome (or Edge) on the machine itself, so that both are measured with the same one.
+    unsafe extern "system" { fn LoadLibraryW(p: *const u16) -> P; fn GetProcAddress(l: P, n: *const c_char) -> P; }
+    /// Beside the program, or for a trial in the folder that ANGLE names: that of the Chrome on the machine, so that both are measured with the same one.
     pub fn open() -> Option<P> {
-        let at = std::env::var("ANGLE").unwrap_or(".".into());
-        unsafe { for f in ["libGLESv2.dll", "libEGL.dll"] { let l = LoadLibraryA(CString::new(format!("{at}\\{f}")).unwrap().as_ptr()); if l.is_null() { eprintln!("{at}\\{f} does not open"); return None; } if f == "libEGL.dll" { return Some(l); } } }
-        None
+        use std::os::windows::ffi::OsStrExt;
+        let at = std::env::var_os("ANGLE").map(std::path::PathBuf::from).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().into());
+        // whoever has a Greek name has it in the path too, which only the wide call understands
+        let load = |f: &str| { let p = at.join(f); let w: Vec<u16> = p.as_os_str().encode_wide().chain([0]).collect(); let l = unsafe { LoadLibraryW(w.as_ptr()) }; if l.is_null() { println!("{} does not open: {}", p.display(), std::io::Error::last_os_error()); } (!l.is_null()).then_some(l) };
+        // in this order: the second would look for the first in other places than we do
+        load("libGLESv2.dll")?;
+        load("libEGL.dll")
     }
+    pub fn screen() -> P { null_mut() }
     pub fn find(l: P, name: &str) -> P { unsafe { GetProcAddress(l, CString::new(name).unwrap().as_ptr()) } }
+}
+
+#[cfg(target_os = "linux")]
+mod lib {
+    use super::*;
+    /// Beside the program, where it lies for the page's engine as well, or in the folder that ANGLE names.
+    pub fn open() -> Option<P> {
+        let at = std::env::var_os("ANGLE").map(std::path::PathBuf::from).unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().into()).join("libEGL.so");
+        let l = unsafe { libc::dlopen(CString::new(at.to_str()?).unwrap().as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
+        if l.is_null() { println!("{} does not open: {}", at.display(), unsafe { CStr::from_ptr(libc::dlerror()) }.to_string_lossy()); }
+        (!l.is_null()).then_some(l)
+    }
+    pub fn find(l: P, name: &str) -> P { unsafe { libc::dlsym(l, CString::new(name).unwrap().as_ptr()) } }
+    /// A line of our own to X: two threads on the window's one would wait for each other.
+    pub fn screen() -> P {
+        static SCREEN: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+        *SCREEN.get_or_init(|| unsafe {
+            let x = libc::dlopen(c"libX11.so.6".as_ptr(), libc::RTLD_NOW);
+            let open = if x.is_null() { x } else { libc::dlsym(x, c"XOpenDisplay".as_ptr()) };
+            if open.is_null() { 0 } else { transmute::<P, extern "C" fn(*const c_char) -> P>(open)(null()) as usize }
+        }) as P
+    }
 }
 
 pub struct Card(Swap);
 #[derive(Clone, Copy)]
-struct Swap { display: P, surface: P, swap: extern "C" fn(P, P) -> u32 }
+struct Swap { display: P, surface: P, swap: extern "C" fn(P, P) -> u32, #[cfg(target_os = "linux")] context: P, #[cfg(target_os = "linux")] current: extern "C" fn(P, P, P, P) -> u32, #[cfg(target_os = "linux")] ask: extern "C" fn(P, P, i32, *mut i32) -> u32 }
+#[cfg(target_os = "linux")]
+impl Swap {
+    fn with(&self, context: P, f: impl FnOnce()) { (self.current)(self.display, self.surface, self.surface, context); f(); (self.current)(self.display, self.surface, self.surface, self.context); }
+    /// Of the window, in dots.
+    fn size(&self) -> (i32, i32) { let (mut w, mut h) = (0, 0); (self.ask)(self.display, self.surface, 0x3057, &mut w); (self.ask)(self.display, self.surface, 0x3056, &mut h); (w, h) }
+}
 impl Card {
     /// native: a layer on macOS, a window on Windows.
     /// calm: one picture for each that the screen shows.
@@ -55,24 +89,25 @@ impl Card {
         macro_rules! f { ($n:literal, ($($t:ty),*) -> $r:ty) => { unsafe { let p = lib::find(l, $n); if p.is_null() { return Err(format!("no {}", $n)); } transmute::<P, extern "C" fn($($t),*) -> $r>(p) } } }
         let error = f!("eglGetError", () -> i32);
         let fail = |what: &str| Err(format!("{what}: {:#x}", error()));
-        let (kind, words): (i32, _) = if cfg!(windows) { (0x3208, "Direct3D 11") } else { (0x3489, "Metal") };
-        let by = [0x3203, kind, 0x3038];
+        // what to draw by, the first that there is. On Linux OpenGL as in Chrome, by way of EGL, and with the word that our window is one of X: under Wayland ANGLE would else take that for its system
+        let ways: &[(&[i32], &str)] = if cfg!(windows) { &[(&[0x3203, 0x3208, 0x3038], "Direct3D 11")] } else if cfg!(target_os = "macos") { &[(&[0x3203, 0x3489, 0x3038], "Metal")] } else { &[(&[0x3203, 0x320D, 0x3209, 0x348E, 0x348F, 0x31D5, 0x3038], "OpenGL"), (&[0x3203, 0x320E, 0x3209, 0x348E, 0x348F, 0x31D5, 0x3038], "OpenGL ES"), (&[0x3203, 0x3450, 0x348F, 0x31D5, 0x3038], "Vulkan")] };
         let get = f!("eglGetProcAddress", (*const c_char) -> P);
         let mut open = lib::find(l, "eglGetPlatformDisplayEXT");
         if open.is_null() { open = get(c"eglGetPlatformDisplayEXT".as_ptr()); }
-        let display = unsafe { transmute::<P, extern "C" fn(u32, P, *const i32) -> P>(open) }(0x3202, null_mut(), by.as_ptr());
-        if f!("eglInitialize", (P, *mut i32, *mut i32) -> u32)(display, null_mut(), null_mut()) == 0 { return fail(words); }
-        let (mut config, mut many) = (null_mut(), 0);
-        let want = [0x3033, 4, 0x3040, 0x40, 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8, 0x3025, 24, 0x3038];
-        if f!("eglChooseConfig", (P, *const i32, *mut P, i32, *mut i32) -> u32)(display, want.as_ptr(), &mut config, 1, &mut many) == 0 || many == 0 { return fail("no such picture"); }
+        let (open, start) = (unsafe { transmute::<P, extern "C" fn(u32, P, *const i32) -> P>(open) }, f!("eglInitialize", (P, *mut i32, *mut i32) -> u32));
+        let Some(display) = ways.iter().find_map(|(by, words)| { let d = open(0x3202, lib::screen(), by.as_ptr()); if start(d, null_mut(), null_mut()) != 0 { return Some(d); } println!("no {words}: {:#x}", error()); None }) else { return fail(ways[0].1) };
+        // X wants a window with the same dots as the picture, clear ones or not. The game has a picture of its own there (over.rs), so that both do for us
+        let (mut configs, mut many) = ([null_mut(); 64], 0);
+        let want = [0x3033, 4, 0x3040, 0x40, 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, if cfg!(target_os = "linux") { 0 } else { 8 }, 0x3025, 24, 0x3038];
+        if f!("eglChooseConfig", (P, *const i32, *mut P, i32, *mut i32) -> u32)(display, want.as_ptr(), configs.as_mut_ptr(), 64, &mut many) == 0 || many == 0 { return fail("no such picture"); }
+        let lay = f!("eglCreateWindowSurface", (P, P, P, *const i32) -> P);
+        let Some((config, surface)) = configs[..many as usize].iter().find_map(|c| { let s = lay(display, *c, native, null()); (!s.is_null()).then_some((*c, s)) }) else { return fail("window") };
         // the rules of WebGL, and memory that is empty when it is new: what a browser asks for as well
         // CHECK=0: without checking each call, for a trial
         let free = crate::switch("CHECK").is_ok_and(|v| v == "0");
         let how = [0x3098, 3, 0x30FB, 0, 0x33AC, 1, 0x3453, 1, if free { 0x31B3 } else { 0x3038 }, 1, 0x3038];
         let context = f!("eglCreateContext", (P, P, P, *const i32) -> P)(display, config, null_mut(), how.as_ptr());
         if context.is_null() { return fail("context"); }
-        let surface = f!("eglCreateWindowSurface", (P, P, P, *const i32) -> P)(display, config, native, null());
-        if surface.is_null() { return fail("window"); }
         if f!("eglMakeCurrent", (P, P, P, P) -> u32)(display, surface, surface, context) == 0 { return fail("make current"); }
         f!("eglSwapInterval", (P, i32) -> u32)(display, calm as i32);
         LIB.store(l, Relaxed);
@@ -86,11 +121,23 @@ impl Card {
             let there = tape::ask(|| { let ok = current(display, surface, surface, context); interval(display, calm as i32); ok });
             if there == 0 { return Err("no drawing thread".into()); }
         }
-        Ok(Card(Swap { display, surface, swap: f!("eglSwapBuffers", (P, P) -> u32) }))
+        let card = Swap { display, surface, swap: f!("eglSwapBuffers", (P, P) -> u32), #[cfg(target_os = "linux")] context, #[cfg(target_os = "linux")] current: f!("eglMakeCurrent", (P, P, P, P) -> u32), #[cfg(target_os = "linux")] ask: f!("eglQuerySurface", (P, P, i32, *mut i32) -> u32) };
+        #[cfg(target_os = "linux")]
+        {
+            let own = f!("eglCreateContext", (P, P, P, *const i32) -> P)(display, config, context, how.as_ptr());
+            if own.is_null() { return fail("the page's context"); }
+            tape::ask(|| over::begin(&card, own));
+        }
+        Ok(Card(card))
     }
+    #[cfg(target_os = "linux")]
+    pub fn size(&self, w: u32, h: u32) { tape::send((self.0, w as i32, h as i32), &[], |(c, w, h), _| over::size(c, *w, *h)); }
     /// since: when the first of what the player did for this picture arrived.
     pub fn show(&self, since: std::time::Instant) {
         tape::send((self.0, since), &[], |(c, since), _| {
+            #[cfg(target_os = "linux")]
+            over::show(c);
+            #[cfg(not(target_os = "linux"))]
             (c.swap)(c.display, c.surface);
             // this thread has no loop that would pass on to the system what ANGLE changes about its layer
             #[cfg(target_os = "macos")]
@@ -110,6 +157,13 @@ fn find(name: &str) -> P {
 }
 /// A function of the library, looked up once.
 macro_rules! gl { ($n:literal, ($($t:ty),*) $(-> $r:ty)?) => { unsafe { static AT: AtomicPtr<c_void> = AtomicPtr::new(null_mut()); let mut p = AT.load(Relaxed); if p.is_null() { p = find($n); assert!(!p.is_null(), "no {}", $n); AT.store(p, Relaxed); } transmute::<P, extern "C" fn($($t),*) $(-> $r)?>(p) } } }
+
+#[cfg(target_os = "linux")]
+#[path = "over.rs"]
+pub mod over;
+/// The number of the window's own picture.
+#[cfg(not(target_os = "linux"))]
+mod over { pub fn home() -> u32 { 0 } pub fn part(name: u32) -> u32 { name } }
 
 /// What Apple's code hands over is let go when a pool is emptied, and nobody but the first thread has one that is: Metal alone left some 30 MB a minute behind.
 pub struct Pool(#[cfg(target_os = "macos")] *mut c_void);
@@ -559,9 +613,9 @@ fn active<'s>(s: &mut PinScope<'s, '_>, a: Args<'s>, mut r: Back) {
 fn list<'s>(s: &mut PinScope<'s, '_>, v: Local<'s, v8::Value>) -> Vec<u32> { Local::<v8::Array>::try_from(v).map(|l| (0..l.length()).map(|i| l.get_index(s, i).unwrap().uint32_value(s).unwrap_or(0)).collect()).unwrap_or_default() }
 fn bytes(l: &[u32]) -> &[u8] { unsafe { std::slice::from_raw_parts(l.as_ptr() as *const u8, l.len() * 4) } }
 #[allow(non_snake_case)]
-fn drawBuffers<'s>(s: &mut PinScope<'s, '_>, a: Args<'s>, _: Back) { let l = list(s, a.get(0)); tape::send((), bytes(&l), |_, l| gl!("glDrawBuffers", (i32, *const u8))((l.len() / 4) as i32, l.as_ptr())); }
+fn drawBuffers<'s>(s: &mut PinScope<'s, '_>, a: Args<'s>, _: Back) { let l: Vec<u32> = list(s, a.get(0)).into_iter().map(over::part).collect(); tape::send((), bytes(&l), |_, l| gl!("glDrawBuffers", (i32, *const u8))((l.len() / 4) as i32, l.as_ptr())); }
 #[allow(non_snake_case)]
-fn invalidateFramebuffer<'s>(s: &mut PinScope<'s, '_>, a: Args<'s>, _: Back) { let [t] = nums(s, &a, 0); let l = list(s, a.get(1)); tape::send(t, bytes(&l), |&t, l| gl!("glInvalidateFramebuffer", (u32, i32, *const u8))(t as u32, (l.len() / 4) as i32, l.as_ptr())); }
+fn invalidateFramebuffer<'s>(s: &mut PinScope<'s, '_>, a: Args<'s>, _: Back) { let [t] = nums(s, &a, 0); let l: Vec<u32> = list(s, a.get(1)).into_iter().map(over::part).collect(); tape::send(t, bytes(&l), |&t, l| gl!("glInvalidateFramebuffer", (u32, i32, *const u8))(t as u32, (l.len() / 4) as i32, l.as_ptr())); }
 #[allow(non_snake_case)]
 fn readPixels<'s>(s: &mut PinScope<'s, '_>, a: Args<'s>, _: Back) {
     let [x, y, w, h, f, t] = nums(s, &a, 0);
@@ -613,6 +667,8 @@ pub fn join<'s>(s: &mut PinScope<'s, '_>, g: Local<'s, v8::Object>) {
     all_numbers(s, o);
     all_offsets(s, o);
     all_lists(s, o);
+    #[cfg(target_os = "linux")]
+    over::join();
     macro_rules! more { ($($n:ident)*) => { $( { let (k, f) = (v8::String::new(s, stringify!($n)).unwrap(), v8::Function::new(s, $n).unwrap()); f.set_name(k); o.set(s, k.into(), f.into()); } )* } }
     more!(pixels tex2 sub2 tex3 sub3 data sub multi source create delete halve parameter words active drawBuffers invalidateFramebuffer readPixels seen getBufferSubData fence sync);
     let k = v8::String::new(s, "host").unwrap();
@@ -624,7 +680,7 @@ pub fn join<'s>(s: &mut PinScope<'s, '_>, g: Local<'s, v8::Object>) {
 pub fn picture(w: i32, h: i32) -> Vec<u8> {
     let mut d = vec![0; (w * h * 4) as usize];
     tape::ask(|| {
-        gl!("glBindFramebuffer", (u32, u32))(0x8D40, 0);
+        gl!("glBindFramebuffer", (u32, u32))(0x8D40, over::home());
         gl!("glReadPixels", (i32, i32, i32, i32, u32, u32, *mut u8))(0, 0, w, h, 0x1908, 0x1401, d.as_mut_ptr());
     });
     d.chunks_exact(w as usize * 4).rev().flatten().copied().collect()

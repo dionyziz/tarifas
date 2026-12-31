@@ -11,8 +11,6 @@ wgpu = ["dep:wgpu", "dep:glslang", "dep:pollster"]
 players = []
 
 [dependencies]
-ureq = { version = "3", default-features = false, features = ["native-tls", "gzip", "brotli"] }
-tungstenite = { version = "0.28", features = ["native-tls"] }
 base64 = "0.22"
 bytemuck = "1.25"
 ed25519-dalek = "2.2"
@@ -27,12 +25,30 @@ v8 = "158.1"
 wgpu = { version = "31.0", optional = true, features = ["spirv", "naga-ir"] }
 winit = "0.30"
 
+# the system's own TLS where there is one; everywhere else it would be some version of OpenSSL
+[target.'cfg(any(windows, target_os="macos"))'.dependencies]
+ureq = { version = "3", default-features = false, features = ["native-tls", "gzip", "brotli"] }
+tungstenite = { version = "0.28", features = ["native-tls"] }
+[target.'cfg(not(any(windows, target_os="macos")))'.dependencies]
+ureq = { version = "3", default-features = false, features = ["rustls", "gzip", "brotli"] }
+tungstenite = { version = "0.28", features = ["rustls-tls-webpki-roots"] }
+# neither Skia nor the system unpacks the web's letters there
+woofwoof = "1.0"
+
+[target.'cfg(target_os="linux")'.dependencies]
+arboard = { version = "3", default-features = false }
+cef = { version = "158.1", default-features = false }
+symphonia = { version = "0.6", default-features = false, features = ["aac"] }
+x11rb = "0.13"
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 # as in Chrome: half the memory for the game's objects, and less waiting for it. Nobody publishes such an engine for Windows
-[target.'cfg(target_os="macos")'.dependencies]
+[target.'cfg(any(target_os="linux", target_os="macos"))'.dependencies]
 v8 = { version = "158.1", features = ["v8_enable_pointer_compression"] }
+
+[target.'cfg(target_os="macos")'.dependencies]
 block2 = "0.6"
 objc2 = "0.6"
 objc2-app-kit = "0.3"
@@ -44,6 +60,10 @@ objc2-web-kit = "0.3"
 webview2-com = "0.39"
 windows-core = "0.62"
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Direct3D11", "Win32_Graphics_Direct3D", "Win32_Graphics_Dxgi", "Win32_Graphics_DirectComposition", "Win32_Graphics_DirectWrite", "Win32_Media_Audio", "Win32_Networking_NetworkListManager", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Kernel", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_Registry", "Win32_System_Variant", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_Security", "Win32_System_Console", "Win32_System_ProcessStatus", "Win32_System_Threading"] }
+
+[target."cfg(windows)".build-dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "ico"] }
+winresource = "0.1"
 
 [profile.release]
 debug = 1

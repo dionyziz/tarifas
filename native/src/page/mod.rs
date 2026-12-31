@@ -8,11 +8,18 @@ pub use mac::{Page, alone, asked_to_quit, menu, quit, served};
 #[cfg(windows)]
 mod win;
 #[cfg(windows)]
-pub use win::Page;
+pub use win::{Page, may_start, open, runs_already};
+
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+mod station;
+#[cfg(target_os = "linux")]
+pub use linux::{Page, apart, end, helper, known, open, runs_already};
 
 pub type Told = Box<dyn Fn(&str)>;
 
-/// `app.tell(text)` in the page, whatever the system calls it.
+/// `app.tell(text)` in the page, whatever the system calls it. (src/page/linux.rs makes it itself.)
 #[cfg(target_os = "macos")]
 pub const TELL: &str = "window.app = { tell: (s) => webkit.messageHandlers.app.postMessage(s) };";
 #[cfg(windows)]

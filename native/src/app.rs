@@ -15,14 +15,20 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{Key, PhysicalKey};
 use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
 
+const TITLE: &str = "Ταρίφας";
+
 struct App { place: (PathBuf, PathBuf), all: Option<All>, drive: Option<f32>, shots: usize, rate: Option<f64>, opened: Option<Instant> }
 struct All { e: Engine, card: Drawn, page: Page, w: Arc<Window>, heard: Rc<RefCell<Vec<String>>>, news: Vec<String>, held: bool, at: (f64, f64), moved: bool, from: Instant, last: Instant, count: (u32, f32, f32), began: Option<Instant>, size: (u32, u32), line: Option<Line>, hand: Option<Instant>, shift: bool, round: crate::stall::Round, next: Instant, minute: Instant, hid: bool, probe: Option<crate::probe::Probe>, beat: f64, spared: (u32, Instant) }
 /// The numbers in the corner (F8): since when, pictures, ms of the processor, ms of handing over, calls at that time.
 struct Line { from: Instant, count: u32, own: f32, show: f32, calls: [u64; 7] }
 
 pub fn run() {
+    #[cfg(any(windows, target_os = "linux"))]
+    if crate::page::runs_already(TITLE) { return; }
     log();
     js::uptime();
+    #[cfg(windows)]
+    if !crate::page::may_start(TITLE) { return; }
     let (repo, out) = place();
     println!("tarifas {} ({} {}, web {}) on {} {}", option_env!("COMMIT").unwrap_or("of today"), crate::about::IS.0, crate::about::IS.1, crate::about::WEBS, std::env::consts::OS, std::env::consts::ARCH);
     let _ = crate::files::PLACES.set((repo.clone(), out.clone()));
@@ -34,10 +40,16 @@ pub fn run() {
     js::begin();
     #[cfg(target_os = "macos")]
     crate::page::alone();
+    #[cfg(not(target_os = "linux"))]
     let go = EventLoop::new().unwrap();
+    // also on Wayland, through its X: the card's library and the page's engine then need one way only, and the system still scales and moves the window
+    #[cfg(target_os = "linux")]
+    let go = { use winit::platform::x11::EventLoopBuilderExtX11; EventLoop::builder().with_x11().build().unwrap() };
     go.set_control_flow(ControlFlow::Poll);
     let drive = crate::switch("DRIVE").ok().and_then(|s| s.parse().ok());
     go.run_app(&mut App { place: (repo, out), all: None, drive, shots: 0, rate: crate::switch("RATE").ok().and_then(|s| s.parse().ok()), opened: None }).unwrap();
+    #[cfg(target_os = "linux")]
+    crate::page::end();
 }
 /// In the app everything lies in its Resources; beside a program that was only just built REPO and OUT say it.
 fn place() -> (PathBuf, PathBuf) {
@@ -48,14 +60,23 @@ fn place() -> (PathBuf, PathBuf) {
 }
 /// Nobody sees what an app prints: into the log with it, also what the system's libraries say. From a terminal as well, or a player who starts it there has nothing to send us. LOG=off for tools that read along.
 fn log() {
-    #[cfg(target_os = "macos")]
     if std::env::var("LOG").as_deref() != Ok("off") {
-        use std::os::fd::AsRawFd;
         let at = crate::files::log();
         // a city change and a crash start one more each: with two, the run that somebody asks about is soon gone
         let before = |n: u32| if n == 0 { at.clone() } else { at.with_extension(format!("{n}.txt")) };
         for n in (1..5).rev() { let _ = std::fs::rename(before(n - 1), before(n)); }
-        if let Ok(f) = std::fs::File::create(&at) { unsafe { libc::dup2(f.as_raw_fd(), 1); libc::dup2(f.as_raw_fd(), 2); } std::mem::forget(f); }
+        if let Ok(f) = std::fs::File::create(&at) {
+            #[cfg(unix)] {
+                use std::os::fd::AsRawFd;
+                unsafe { libc::dup2(f.as_raw_fd(), 1); libc::dup2(f.as_raw_fd(), 2); }
+            }
+            #[cfg(windows)] {
+                use std::os::windows::io::AsRawHandle;
+                use windows::Win32::{Foundation::HANDLE, System::Console::*};
+                for to in [STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] { let _ = unsafe { SetStdHandle(to, HANDLE(f.as_raw_handle())) }; }
+            }
+            std::mem::forget(f);
+        }
     }
     std::panic::set_hook(Box::new(|i| println!("[fault] {i}")));
 }
@@ -63,10 +84,28 @@ fn log() {
 impl ApplicationHandler for App {
     fn resumed(&mut self, l: &ActiveEventLoop) {
         if self.all.is_some() { return; }
-        let mut how = Window::default_attributes().with_title("Ταρίφας").with_inner_size(LogicalSize::new(1440., 860.)).with_min_inner_size(LogicalSize::new(640., 420.));
+        let mut how = Window::default_attributes().with_title(TITLE).with_inner_size(LogicalSize::new(1440., 860.)).with_min_inner_size(LogicalSize::new(640., 420.));
         if let Some(m) = l.primary_monitor().or(l.available_monitors().next()) { let s: LogicalSize<f64> = m.size().to_logical(m.scale_factor()); how = how.with_inner_size(LogicalSize::new((s.width * 0.88).max(640.), (s.height * 0.84).max(420.))); }
+        #[cfg(windows)] {
+            use winit::platform::windows::{IconExtWindows, WindowAttributesExtWindows};
+            // the one that build.rs has put into the program
+            let icon = |n| winit::window::Icon::from_resource(1, Some(winit::dpi::PhysicalSize::new(n, n))).ok();
+            how = how.with_window_icon(icon(16)).with_taskbar_icon(icon(32));
+        }
+        #[cfg(target_os = "linux")] {
+            use winit::platform::x11::WindowAttributesExtX11;
+            // the name by which the desktop finds the entry in its menu, and with it the icon
+            how = how.with_name("cab.tarifas.desktop", "cab.tarifas.desktop");
+            if let Some(i) = std::fs::read(self.place.0.join("public/icons/icon-192.png")).ok().and_then(|d| image::load_from_memory(&d).ok()) { let i = i.into_rgba8(); let (w, h) = i.dimensions(); how = how.with_window_icon(winit::window::Icon::from_rgba(i.into_raw(), w, h).ok()); }
+        }
         // for the tools: a window of this size
         if let Some((w, h)) = crate::switch("SIZE").ok().and_then(|s| { let (w, h) = s.split_once('x')?; Some((w.parse::<f64>().ok()?, h.parse::<f64>().ok()?)) }) { how = how.with_inner_size(LogicalSize::new(w, h)) }
+        // Windows puts each new window a step lower than the last one, and this one is large enough to end below the taskbar
+        #[cfg(windows)]
+        if let (Some(m), Some(size)) = (l.primary_monitor(), how.inner_size) {
+            let (all, own) = (m.size(), size.to_physical::<u32>(m.scale_factor()));
+            how = how.with_position(winit::dpi::PhysicalPosition::new((all.width.saturating_sub(own.width) / 2) as i32, (all.height.saturating_sub(own.height) / 4) as i32));
+        }
         let w = Arc::new(l.create_window(how).unwrap());
         let (size, dense) = (w.inner_size(), w.scale_factor());
         let points: LogicalSize<f64> = size.to_logical(dense);
@@ -80,6 +119,8 @@ impl ApplicationHandler for App {
         let to = heard.clone();
         let page = Page::new(&w, "_o/page.html", Box::new(move |s| to.borrow_mut().push(s.into())));
         w.focus_window();
+        #[cfg(target_os = "linux")]
+        crate::page::known(crate::play::number(&w));
         #[cfg(target_os = "macos")]
         crate::page::menu();
         e.code(&crate::follow::page_of(&city));
@@ -94,8 +135,8 @@ impl ApplicationHandler for App {
     }
     fn window_event(&mut self, l: &ActiveEventLoop, _: WindowId, e: WindowEvent) {
         let Some(a) = &mut self.all else { return };
-        #[cfg(windows)]
-        if a.page.takes(&e) { return; }
+        #[cfg(any(windows, target_os = "linux"))]
+        if a.page.takes(&e, a.held) { return; }
         if matches!(e, WindowEvent::KeyboardInput { .. } | WindowEvent::MouseInput { .. } | WindowEvent::CursorMoved { .. }) { a.hand.get_or_insert_with(Instant::now); }
         match e {
             WindowEvent::CloseRequested => { a.bye(); l.exit() }
@@ -104,7 +145,10 @@ impl ApplicationHandler for App {
                 let p: LogicalSize<f64> = s.to_logical(d);
                 if p.width >= 1. { a.news.push(format!("[\"resize\",{},{},{d}]", p.width.round(), p.height.round())); a.news.push(format!("[\"full\",{}]", a.w.fullscreen().is_some())); }
             }
+            // Page::turned knows better there
+            WindowEvent::Focused(_) if cfg!(windows) => {}
             WindowEvent::Focused(on) => a.news.push(format!("[\"focus\",{on}]")),
+            WindowEvent::Occluded(_) if cfg!(target_os = "linux") => {}
             WindowEvent::Occluded(hid) => { a.hid = hid; a.news.push(format!("[\"seen\",{}]", !hid)); }
             WindowEvent::ModifiersChanged(m) => { let m = m.state(); a.news.push(format!("[\"mods\",{},{},{},{}]", { a.shift = m.shift_key(); a.shift }, m.control_key(), m.alt_key(), m.super_key())); }
             WindowEvent::KeyboardInput { event, .. } => {
@@ -134,12 +178,18 @@ impl ApplicationHandler for App {
         let Some(a) = &mut self.all else { return };
         #[cfg(target_os = "macos")]
         if crate::page::asked_to_quit() { a.bye(); println!("quit"); return crate::page::quit(); }
+        #[cfg(any(windows, target_os = "linux"))]
+        { a.hid = a.page.turned(&mut a.news); }
         if std::mem::take(&mut a.moved) && !a.held { a.news.push(format!("[\"move\",{},{}]", a.at.0, a.at.1)); a.page.run(&format!("globalThis.at&&at({},{})", a.at.0, a.at.1)); }
         for s in a.heard.take() {
+            #[cfg(windows)]
+            if crate::radio::hears(&s) { continue; }
             if let Some(s) = s.strip_prefix("page ") { a.e.tell("fromPage", s) } else if s == "numbers" { a.numbers() } else if s == "keys to the street" { a.page.keys_to_street() } else if s == "keys to the page" { a.page.keys_to_page() } else { println!("[page] {s}") }
         }
+        #[cfg(windows)]
+        for s in crate::radio::came() { a.page.run(&s); }
         if !a.news.is_empty() { let n = format!("[{}]", a.news.drain(..).collect::<Vec<_>>().join(",")); a.e.tell("fromWindow", &n); }
-        a.round.part("the Mac");
+        a.round.part("the system");
         let from = Instant::now();
         let mut more = true;
         while more && from.elapsed() < Duration::from_millis(12) { more = a.e.beat(); }
@@ -184,10 +234,16 @@ impl ApplicationHandler for App {
                 "copy" => copy(more),
                 #[cfg(target_os = "macos")]
                 "save" => if let Some((name, d)) = js::SAVE.take() { a.page.save(&name, &d) },
-                "open" if address(more) && self.opened.is_none_or(|t| t.elapsed() > Duration::from_secs(1)) => { self.opened = Some(Instant::now()); let _ = std::process::Command::new(if cfg!(windows) { "explorer" } else { "open" }).arg(more).spawn(); }
-                // for the script in TRY: something to do in the web view, a picture of the whole screen
+                "open" if address(more) && self.opened.is_none_or(|t| t.elapsed() > Duration::from_secs(1)) => {
+                    self.opened = Some(Instant::now());
+                    #[cfg(any(windows, target_os = "linux"))]
+                    crate::page::open(more);
+                    #[cfg(target_os = "macos")]
+                    let _ = std::process::Command::new("open").arg(more).spawn();
+                }
+                // for the script in TRY: something to do in the web view, a picture of the whole screen (only the Mac has a program for that: SCREEN names another, native/tools/shot.cs)
                 "page" if crate::switch("TRY").is_ok() => a.page.run(more),
-                "shot" if crate::switch("TRY").is_ok() => { let _ = std::process::Command::new("screencapture").args(["-x", more]).spawn(); }
+                "shot" if crate::switch("TRY").is_ok() => { let _ = std::process::Command::new(if cfg!(target_os = "macos") { "screencapture".into() } else { crate::switch("SCREEN").unwrap_or("shot".into()) }).args(["-x", more]).spawn(); }
                 "hang" if crate::switch("TRY").is_ok() => crate::gl::tape::hang(),
                 "fault" if crate::switch("TRY").is_ok() => unsafe { std::hint::black_box(8 as *mut u32).write_volatile(1) },
                 "panic" if crate::switch("TRY").is_ok() => { std::thread::spawn(|| panic!("on purpose")); }
@@ -229,7 +285,11 @@ fn last() -> Option<String> {
 /// What may be opened outside of the app, by the browser or the program for mail: a link that somebody has pressed, and never a file or another program.
 fn address(s: &str) -> bool { (s.starts_with("https://") || s.starts_with("mailto:")) && !s.chars().any(|c| c.is_control() || c.is_whitespace() || "\"'<>|^`\\".contains(c)) }
 /// One more of us, that goes on where this one ends.
-pub fn another(next: &mut std::process::Command) -> std::io::Result<std::process::Child> { next.env("AGAIN", "1").spawn() }
+pub fn another(next: &mut std::process::Command) -> std::io::Result<std::process::Child> {
+    #[cfg(target_os = "linux")]
+    let next = crate::page::apart(next);
+    next.env("AGAIN", "1").spawn()
+}
 fn calls() -> [u64; 7] { std::array::from_fn(|i| crate::gl::MANY[i].load(std::sync::atomic::Ordering::Relaxed)) }
 impl All {
     /// The end, as a browser tells a page of it. What the game keeps then is written a moment later (`kept` in web/browser.js), and what it tells the server has to leave. A second at most.
@@ -289,7 +349,14 @@ impl App {
 }
 fn quoted(s: &str) -> String { format!("\"{}\"", s.chars().filter(|c| !c.is_control()).flat_map(|c| if matches!(c, '"' | '\\') { vec!['\\', c] } else { vec![c] }).collect::<String>()) }
 
+/// Into the clipboard. There is no such thing there: whoever has copied something hands it out for as long as they run.
+#[cfg(target_os = "linux")]
+fn copy(text: &str) {
+    thread_local! { static OURS: RefCell<Option<arboard::Clipboard>> = const { RefCell::new(None) }; }
+    OURS.with_borrow_mut(|c| { if c.is_none() { *c = arboard::Clipboard::new().ok(); } match c.as_mut().map(|c| c.set_text(text)) { Some(Ok(())) => {} e => println!("[copy] {e:?}") } });
+}
 /// Into the clipboard, by the system's own small program.
+#[cfg(not(target_os = "linux"))]
 fn copy(text: &str) {
     use std::io::Write;
     let mut p = std::process::Command::new(if cfg!(windows) { "clip" } else { "pbcopy" });

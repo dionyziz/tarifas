@@ -86,7 +86,7 @@ fn put(id: &str, d: &[u8]) -> Result<(), String> {
     std::fs::create_dir_all(to.parent().unwrap()).and_then(|_| std::fs::write(&new, d)).and_then(|_| std::fs::rename(&new, &to)).map_err(|e| { let _ = std::fs::remove_file(&new); format!("the disk: {e}") })
 }
 
-static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| ureq::Agent::config_builder().http_status_as_error(false).tls_config(ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).build())
+static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| ureq::Agent::config_builder().http_status_as_error(false).tls_config(crate::net::tls())
     .timeout_connect(Some(Duration::from_secs(8))).timeout_recv_response(Some(Duration::from_secs(15))).timeout_recv_body(Some(Duration::from_secs(120))).max_redirects(0).user_agent("tarifas-desktop").build().into());
 /// Without the cookie: these files are the same for everybody. The error says whether there is no such file.
 fn get(path: &str, within: Option<Duration>, most: u64) -> Result<Vec<u8>, (bool, String)> {

@@ -59,7 +59,7 @@ impl Engine {
             let was = v8::String::new(scope, "uptime_").unwrap();
             let f = host.get(scope, was.into()).unwrap();
             host.set(scope, up.into(), f);
-            for (k, v) in [("query", place.query.as_str()), ("server", crate::net::SERVER.as_str()), ("city", place.city.as_str()), ("agent", if cfg!(windows) { "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/159.0.0.0" } else { "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/159.0.0.0" }), ("platform", if cfg!(windows) { "Win32" } else { "MacIntel" })] {
+            for (k, v) in [("query", place.query.as_str()), ("server", crate::net::SERVER.as_str()), ("city", place.city.as_str()), ("agent", if cfg!(windows) { "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/159.0.0.0" } else if cfg!(target_os = "linux") { "Mozilla/5.0 (X11; Linux x86_64) Chrome/159.0.0.0" } else { "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/159.0.0.0" }), ("platform", if cfg!(windows) { "Win32" } else if cfg!(target_os = "linux") { "Linux x86_64" } else { "MacIntel" })] {
                 let (k, v) = (v8::String::new(scope, k).unwrap(), v8::String::new(scope, v).unwrap());
                 host.set(scope, k.into(), v.into());
             }

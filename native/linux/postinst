@@ -1,0 +1,13 @@
+#!/bin/sh
+# Ubuntu lets only programs it knows build the rooms in which the page's engine locks its processes up: the same few lines as Chrome brings. Older systems do not know such a rule, nor need it.
+set -e
+if [ "$1" = configure ] && [ -e /etc/apparmor.d/abi/4.0 ]; then
+  cat > /etc/apparmor.d/tarifas <<P
+abi <abi/4.0>,
+include <tunables/global>
+profile tarifas /opt/tarifas/tarifas flags=(unconfined) {
+  userns,
+}
+P
+  if command -v apparmor_parser >/dev/null && [ -d /sys/kernel/security/apparmor ]; then apparmor_parser -r /etc/apparmor.d/tarifas || true; fi
+fi

@@ -29,7 +29,7 @@ impl Drawn {
     /// src/card.rs shows its picture as soon as it is whole.
     pub fn show(&self, since: Instant) { match self { Drawn::Angle(c) => c.show(since), #[cfg(feature = "wgpu")] Drawn::Wgpu => {} } }
     /// The game counts its own dots; the system stretches them over the window.
-    pub fn size(&self, window: &Window, w: u32, _h: u32) { match self { Drawn::Angle(_) => dense(window, w), #[cfg(feature = "wgpu")] Drawn::Wgpu => crate::card::CARD.with_borrow_mut(|c| c.as_mut().unwrap().size(w, _h)) } }
+    pub fn size(&self, window: &Window, w: u32, _h: u32) { match self { #[cfg(target_os = "linux")] Drawn::Angle(c) => { let _ = window; c.size(w, _h) } #[cfg(not(target_os = "linux"))] Drawn::Angle(_) => dense(window, w), #[cfg(feature = "wgpu")] Drawn::Wgpu => crate::card::CARD.with_borrow_mut(|c| c.as_mut().unwrap().size(w, _h)) } }
 }
 
 struct Game { way: String, place: Arc<Where>, all: Option<(Engine, Drawn, Arc<Window>)>, last: Instant }
@@ -92,13 +92,17 @@ pub fn weighs(_who: i32) -> u64 {
     unsafe { let mut i: libc::rusage_info_v4 = std::mem::zeroed(); if libc::proc_pid_rusage(_who, libc::RUSAGE_INFO_V4, &mut i as *mut _ as *mut _) == 0 { return i.ri_phys_footprint >> 20; } }
     #[cfg(windows)]
     unsafe {
-        #[link(name = "kernel32")]
-        unsafe extern "system" { fn K32GetProcessMemoryInfo(p: isize, to: *mut usize, size: u32) -> i32; }
-        // one word with two small numbers, then nine sizes, of which the last is what is ours alone
-        let mut i = [0usize; 10];
-        i[0] = size_of_val(&i);
-        if K32GetProcessMemoryInfo(-1, i.as_mut_ptr(), size_of_val(&i) as u32) != 0 { return i[9] as u64 >> 20; }
+        use windows::Win32::{Foundation::CloseHandle, System::{ProcessStatus::*, Threading::*}};
+        if let Ok(p) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, _who as u32) {
+            let mut i = PROCESS_MEMORY_COUNTERS_EX::default();
+            let ok = GetProcessMemoryInfo(p, &mut i as *mut _ as *mut _, size_of_val(&i) as u32).is_ok();
+            let _ = CloseHandle(p);
+            if ok { return i.PrivateUsage as u64 >> 20; }
+        }
     }
+    // with what lies in the swap, and without what is shared with others
+    #[cfg(target_os = "linux")]
+    if let Ok(s) = std::fs::read_to_string(format!("/proc/{_who}/status")) { return ["RssAnon:", "RssShmem:", "VmSwap:"].iter().filter_map(|k| s.lines().find_map(|l| l.strip_prefix(k))?.split_whitespace().next()?.parse::<u64>().ok()).sum::<u64>() >> 10; }
     0
 }
 /// What ANGLE draws on: the layer of the window's view on a Mac, the window itself on Windows.
@@ -129,4 +133,12 @@ fn under(w: &Window) -> *mut std::ffi::c_void {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     let RawWindowHandle::Win32(h) = w.window_handle().unwrap().as_raw() else { unreachable!() };
     h.hwnd.get() as *mut _
+}
+#[cfg(target_os = "linux")]
+fn under(w: &Window) -> *mut std::ffi::c_void { number(w) as *mut _ }
+/// Of the window, as X counts them.
+#[cfg(target_os = "linux")]
+pub fn number(w: &Window) -> u32 {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    match w.window_handle().unwrap().as_raw() { RawWindowHandle::Xlib(h) => h.window as u32, RawWindowHandle::Xcb(h) => h.window.get(), _ => panic!("no X window") }
 }

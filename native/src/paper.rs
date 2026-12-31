@@ -128,7 +128,28 @@ thread_local! {
     static FONTS: RefCell<HashMap<String, Rc<Vec<Font>>>> = Default::default();
     static SYSTEM: FontMgr = FontMgr::new();
 }
+/// The web's letters come packed as woff2, which Skia reads on a Mac but not here, where Windows itself unpacks them, and elsewhere a library.
+#[cfg(windows)]
+fn unpacked(data: &[u8]) -> Option<Vec<u8>> {
+    use windows::Win32::Graphics::DirectWrite::*;
+    unsafe {
+        let how: IDWriteFactory5 = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED).ok()?;
+        let s = how.UnpackFontFile(DWRITE_CONTAINER_TYPE_WOFF2, data.as_ptr() as *const _, data.len() as u32).ok()?;
+        let long = s.GetFileSize().ok()?;
+        let (mut at, mut hold) = (std::ptr::null_mut(), std::ptr::null_mut());
+        s.ReadFileFragment(&mut at, 0, long, &mut hold).ok()?;
+        let d = std::slice::from_raw_parts(at as *const u8, long as usize).to_vec();
+        s.ReleaseFileFragment(hold);
+        Some(d)
+    }
+}
+#[cfg(not(any(windows, target_os = "macos")))]
+fn unpacked(data: &[u8]) -> Option<Vec<u8>> { woofwoof::decompress(data) }
 pub fn face(name: &str, data: &[u8]) -> bool {
+    #[cfg(not(target_os = "macos"))]
+    let own = if data.starts_with(b"wOF2") { unpacked(data) } else { None };
+    #[cfg(not(target_os = "macos"))]
+    let data = own.as_deref().unwrap_or(data);
     let Some(t) = SYSTEM.with(|m| m.new_from_data(Data::new_copy(data), None)) else { return false };
     FACES.with(|f| f.borrow_mut().entry(name.into()).or_default().push(t));
     FONTS.with(|f| f.borrow_mut().clear());

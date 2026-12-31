@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 const repo = new URL('../../', import.meta.url), out = process.argv[2], { HOUR = '13', RAIN, SECS = '30', FILL = '20', SCALE = '0', PIC, W = '1920', H = '1080' } = process.env;
-const CHROME = process.env.CHROME ?? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync);
+const CHROME = process.env.CHROME ?? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome'].find(existsSync);
 const TYPES = { html: 'text/html', js: 'text/javascript', avif: 'image/avif', webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png', json: 'application/json', woff2: 'font/woff2' };
 const server = createServer((q, r) => {
   const p = decodeURIComponent(new URL(q.url, 'http://x').pathname);
@@ -38,7 +38,7 @@ await ask('Runtime.evaluate', { expression: `(async()=>{while(!globalThis.measur
 await Promise.race([over, wait((+process.env.LIVES || 240) * 1000).then(() => console.log('too long'))]);
 console.log('chrome was up after', go - from, 'ms');
 if (PIC) writeFileSync(PIC, Buffer.from((await ask('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
-if (process.platform !== 'win32') { let sum = 0; for (const l of execSync(`pgrep -f ${own}`, { encoding: 'utf8' }).trim().split('\n')) try { sum += +(/phys_footprint: ([\d.]+) MB/.exec(execSync(`footprint ${l} 2>/dev/null`, { encoding: 'utf8' }))?.[1] ?? 0); } catch { /* gone */ } console.log('memory', Math.round(sum), 'MB'); }
+if (process.platform !== 'win32') { let sum = 0; for (const l of execSync(`pgrep -f ${own}`, { encoding: 'utf8' }).trim().split('\n')) try { sum += process.platform === 'linux' ? /Pss: +(\d+)/.exec(readFileSync(`/proc/${l}/smaps_rollup`, 'utf8'))[1] / 1024 : +(/phys_footprint: ([\d.]+) MB/.exec(execSync(`footprint ${l} 2>/dev/null`, { encoding: 'utf8' }))?.[1] ?? 0); } catch { /* gone */ } console.log('memory', Math.round(sum), 'MB'); }
 else console.log('memory', execSync(`powershell -c "(Get-CimInstance Win32_Process | ? { $_.CommandLine -like '*${basename(own)}*' } | % { (Get-Process -Id $_.ProcessId).PrivateMemorySize64 } | Measure-Object -Sum).Sum / 1MB"`, { encoding: 'utf8' }).trim(), 'MB');
 chrome.kill();
 await wait(1500);

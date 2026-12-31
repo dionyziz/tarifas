@@ -28,16 +28,30 @@ pub fn sort(p: &str) -> &'static str {
 }
 
 const NAME: &str = "cab.tarifas.desktop";
+/// mac: which of the user's folders it is there.
+#[cfg(not(target_os = "linux"))]
 fn folder(mac: &str) -> PathBuf {
     let d = if cfg!(windows) { PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or(".".into())).join(NAME) } else { PathBuf::from(std::env::var("HOME").unwrap_or(".".into())).join(mac).join(NAME) };
     let _ = std::fs::create_dir_all(&d);
     d
 }
-/// Where Windows' web view keeps its own things.
-#[cfg(windows)]
+/// The two places that the desktops there have agreed on (XDG Base Directory).
+#[cfg(target_os = "linux")]
+fn folder(mac: &str) -> PathBuf {
+    let (var, or) = if mac == "Library/Logs" { ("XDG_STATE_HOME", ".local/state") } else { ("XDG_DATA_HOME", ".local/share") };
+    // one that does not begin at the root is to be ignored
+    let at = std::env::var_os(var).map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or(".".into())).join(or));
+    let d = at.join(NAME);
+    let _ = std::fs::create_dir_all(&d);
+    d
+}
+/// Where the web view keeps its own things.
+#[cfg(not(target_os = "macos"))]
 pub fn browser() -> PathBuf { folder("").join("web") }
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 pub fn log() -> PathBuf { folder("Library/Logs").join("log.txt") }
+#[cfg(windows)]
+pub fn log() -> PathBuf { folder("").join("log.txt") }
 pub fn kept(name: &str) -> Option<String> { std::fs::read_to_string(folder("Library/Application Support").join(format!("{name}.json"))).ok() }
 pub fn beside(name: &str) -> PathBuf { folder("Library/Application Support").join(name) }
 /// A start of the app is a new window: what the last one kept only for itself is gone.
