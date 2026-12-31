@@ -155,6 +155,7 @@ response PublicKeyCredential, XMLHttpRequest: new Uint8Array(j.response)
 responseEnd PerformanceResourceTiming, PerformanceTiming: (e8) => e8.responseEnd
 responseType XMLHttpRequest: j.responseType="arraybuffer"
 restoreContext WEBGL_lose_context: extension.restoreContext()
+returnValue BeforeUnloadEvent, Event, HTMLDialogElement: e8.returnValue = !0
 rolloffFactor PannerOptions, PannerNode: return this.panner.rolloffFactor;
 setOrientation AudioListener, PannerNode: listener.setOrientation(_forward.x, _forward.y, _forward.z, _up.x, _up.y, _up.z)
 setStatus NavigatorLogin: r.setStatus?(r.setStatus("Running..."),setTimeout(()=>{setTimeout(()=>r.setStatus(""),1),A
