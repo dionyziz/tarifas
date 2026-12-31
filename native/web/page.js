@@ -58,6 +58,25 @@
   };
   /** For the log: does something pile up on this side? */
   globalThis.grown = () => `${document.getElementsByTagName('*').length} elements, ${nodes.size} known, ${nodes_.size} sounds, ${watched.size} watched`;
+  // Windows: the program fetches the mp3 of a station and hands it over piece by piece, src/radio.rs says why
+  const stations = new Map(), WINDOWS = /Win/.test(navigator.platform), LINUX = /Linux/.test(navigator.platform);
+  const tune = (n, e, url) => { e.comes = new Promise((set) => stations.set(n, { e, url, set, came: [] })), app.tell(`radio ${n} ${url}`); };
+  const hush = (n) => stations.delete(n) && app.tell(`hush ${n}`);
+  const pour = (s) => {
+    const { b, m, e, came } = s;
+    if (!b || b.updating || m.readyState !== 'open') return;
+    if (b.buffered.length && e.currentTime - b.buffered.start(0) > 120) return b.remove(0, e.currentTime - 30);
+    const d = came.shift();
+    if (d) b.appendBuffer(d); else if (d === null) m.endOfStream();
+  };
+  globalThis.station = (n, kind, d) => {
+    const s = stations.get(n);
+    if (!s) return;
+    if (kind === null) return s.came.push(d && Uint8Array.fromBase64(d)), pour(s);
+    if (kind !== 'audio/mpeg') return stations.delete(n), (s.e.src = s.url), s.set();
+    s.m = new MediaSource(), (s.e.src = URL.createObjectURL(s.m)), s.set();
+    s.m.onsourceopen = () => { URL.revokeObjectURL(s.e.src), (s.b = s.m.addSourceBuffer(kind)), (s.b.onupdateend = () => pour(s)), pour(s); };
+  };
   const SOUND = {
     open(sampleRate) { (A = new AudioContext({ sampleRate })), (A.onstatechange = () => hear('time', A.currentTime, A.state)), setInterval(() => hear('time', A.currentTime, A.state), 250); },
     // the sound of a film, faster than it can be heard
@@ -77,12 +96,15 @@
       const e = get(n);
       // a tape of our own: the hand-over of files (src/page) cannot do pieces, and a player asks for pieces
       if (k === 'src' && e && v.startsWith('/')) { e.dataset.of = v; const at = fetch(v).then((r) => r.blob()).then((b) => { if (e.dataset.of === v) e.src = URL.createObjectURL(b); }); e.comes = at; return; }
+      if (k === 'src' && e && WINDOWS && /^https?:/.test(v)) return tune(n, e, v);
+      // Linux: by way of the program, which src/page/station.rs says why
+      if (k === 'src' && LINUX && /^https?:/.test(v)) v = '/_r/' + v;
       if (k === 'src' && e) e.comes = null; if (e) e[k] = k === 'curve' && v ? Float32Array.from(v) : v; },
     at(n, k, what, a) { const e = get(n); if (what === 'setValueCurveAtTime') a[0] = Float32Array.from(a[0]); e?.[k][what](...a); },
     join(n, to, out, into) { const [a, b] = [get(n), get(to)]; if (a && b) typeof into === 'string' ? a.connect(b[into], out) : a.connect(b, out, into); },
     part(n, to) { const e = get(n), t = to === undefined ? null : get(to); if (e) t ? e.disconnect(t) : to === undefined && e.disconnect(); },
     buffer(n, b) { const s = sound(b), e = get(n); if (e) e.buffer = s; }, wave(n, r, i) { get(n)?.setPeriodicWave(A.createPeriodicWave(Float32Array.from(r), Float32Array.from(i))); },
-    call(n, what, a) { get(n)?.[what](...a); }, drop(n) { nodes_.delete(n); },
+    call(n, what, a) { if (what === 'removeAttribute') hush(n); get(n)?.[what](...a); }, drop(n) { hush(n), nodes_.delete(n); },
     resume() { void A.resume(); }, suspend() { void A.suspend(); },
     read(n, d) { A.decodeAudioData(Uint8Array.fromBase64(d).buffer).then((b) => (nodes_.set(n, b), hear('read', n, { length: b.length, rate: b.sampleRate, d: Array.from({ length: b.numberOfChannels }, (_, k) => text(b.getChannelData(k))) })), () => hear('read', n, null)); },
     radio(n) { const e = new Audio(); nodes_.set(n, e); for (const k of ['playing', 'error', 'ended', 'pause', 'waiting', 'timeupdate']) e.addEventListener(k, () => hear('radio', n, k, e.currentTime)); },
