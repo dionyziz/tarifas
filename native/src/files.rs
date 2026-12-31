@@ -67,7 +67,9 @@ mod tests {
     #[test]
     fn the_web_s_code_stays_in_the_game_s_folders() {
         let _ = super::PLACES.set(("/app/game".into(), "/app/out".into()));
-        for (p, at) in [("map/c/1_2.bin", "/app/game/public/map/c/1_2.bin"), ("_o/game.js", "/app/out/game.js"), ("_a/src/ui/style.css", "/app/game/src/ui/style.css")] { assert_eq!(super::own_at(p).unwrap().to_str(), Some(at)); }
+        for (p, at) in [("map/c/1_2.bin", "/app/game/public/map/c/1_2.bin"), ("_o/game.js", "/app/out/game.js"), ("_a/src/ui/style.css", "/app/game/src/ui/style.css")] { assert_eq!(super::own_at(p).unwrap(), std::path::Path::new(at)); }
         for p in ["../x", "_o/../x", "_o//etc/passwd", "_a//etc/passwd", "/etc/passwd", "a/../../../x"] { assert!(super::own_at(p).is_none(), "{p}"); }
+        #[cfg(windows)]
+        for p in ["..\\x", "_o/..\\x", "C:\\x", "_a/C:x", "\\\\host\\x"] { assert!(super::own_at(p).is_none(), "{p}"); }
     }
 }
