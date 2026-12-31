@@ -447,6 +447,8 @@ pub fn runs_already(_title: &str) -> bool {
         if let Some(e) = id.trim().parse().ok().and_then(|id| front(id).err()) { println!("[front] {e}"); }
         return true;
     }
+    // the engine leaves a lock of its own behind when it is cut off, and if the computer has another name by then, it asks the player in English what to do
+    for f in ["Lock", "Socket", "Cookie"] { let _ = std::fs::remove_file(crate::files::browser().join(format!("Singleton{f}"))); }
     *LOCK.lock().unwrap() = Some(f);
     false
 }
