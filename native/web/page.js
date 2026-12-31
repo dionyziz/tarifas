@@ -62,12 +62,18 @@
   const stations = new Map(), WINDOWS = /Win/.test(navigator.platform), LINUX = /Linux/.test(navigator.platform);
   const tune = (n, e, url) => { e.comes = new Promise((set) => stations.set(n, { e, url, set, came: [] })), app.tell(`radio ${n} ${url}`); };
   const hush = (n) => stations.delete(n) && app.tell(`hush ${n}`);
+  // The player has little room, and once it is full it takes nothing more: it gets half a minute, and the rest waits. While the radio is paused the station goes on, and nobody wants to hear all that later
   const pour = (s) => {
     const { b, m, e, came } = s;
-    if (!b || b.updating || m.readyState !== 'open') return;
-    if (b.buffered.length && e.currentTime - b.buffered.start(0) > 120) return b.remove(0, e.currentTime - 30);
+    if (came.length > 500) came.splice(0, came.length - 100);
+    if (!b || b.updating || m.readyState !== 'open' || !came.length) return;
+    if (b.buffered.length) {
+      const from = b.buffered.start(0), at = Math.max(e.currentTime, from);
+      if (at - from > 40) return b.remove(0, at - 10);
+      if (b.buffered.end(b.buffered.length - 1) - at > 30) return;
+    }
     const d = came.shift();
-    if (d) b.appendBuffer(d); else if (d === null) m.endOfStream();
+    if (d) b.appendBuffer(d); else m.endOfStream();
   };
   globalThis.station = (n, kind, d) => {
     const s = stations.get(n);
@@ -75,7 +81,7 @@
     if (kind === null) return s.came.push(d && Uint8Array.fromBase64(d)), pour(s);
     if (kind !== 'audio/mpeg') return stations.delete(n), (s.e.src = s.url), s.set();
     s.m = new MediaSource(), (s.e.src = URL.createObjectURL(s.m)), s.set();
-    s.m.onsourceopen = () => { URL.revokeObjectURL(s.e.src), (s.b = s.m.addSourceBuffer(kind)), (s.b.onupdateend = () => pour(s)), pour(s); };
+    s.m.onsourceopen = () => { URL.revokeObjectURL(s.e.src), (s.b = s.m.addSourceBuffer(kind)), (s.b.onupdateend = s.e.ontimeupdate = () => pour(s)), pour(s); };
   };
   const SOUND = {
     open(sampleRate) { (A = new AudioContext({ sampleRate })), (A.onstatechange = () => hear('time', A.currentTime, A.state)), setInterval(() => hear('time', A.currentTime, A.state), 250); },
