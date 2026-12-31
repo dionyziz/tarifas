@@ -7,7 +7,7 @@ export type Stand = { id: string; name: string; says: string; file?: string; ver
 
 /** out: the newest version of each app (lib/releases.ts). One that has none waits, and so does one whose address is no https: that is no button to download. */
 export const rank = (out: Partial<Record<string, Pick<Release, 'version' | 'url'> & { unchecked?: boolean }>> = {}): Stand[] => ([
-  { id: 'mac', name: 'Mac', says: 'Πρώτο στη σειρά', needs: 'Για Mac με M1 ή νεότερο και macOS 14 ή νεότερο. Κατεβαίνει 1\u00a0GB.' },
+  { id: 'mac', name: 'Mac', says: 'Πρώτο στη σειρά', needs: 'Για Mac με M1 ή νεότερο και macOS 14 ή νεότερο. Κατεβαίνει 1,1\u00a0GB.' },
   { id: 'windows', name: 'Windows', says: 'Στο συνεργείο' },
   { id: 'linux', name: 'Linux', says: 'Στο πλυντήριο' },
   { id: 'android', name: 'Android', says: 'Κολλημένο στην Κηφισίας' },
